@@ -1,19 +1,46 @@
-# [PROJECT NAME]
+# claude-test-1
 
-[One-line description]
+First test of a claude code project in github
 
 ## Stack
-- [Main stack, e.g. static HTML/JS, Python, React]
-- TODO: list frameworks, libraries, and hosting as they're chosen
+- Static HTML, CSS, and plain JavaScript: no framework, no build step, no dependencies
+- Hosting: none yet (GitHub Pages would work as-is; see Deployment)
+- TODO: list frameworks/libraries here if any are added later
 
 ## Commands
-- Run locally: TODO
-- Test: TODO
-- Build: TODO
+- Run locally: open `index.html` in a browser, or serve the folder with
+  `python -m http.server 8000` (works on Windows, macOS, and Linux) and visit http://localhost:8000
+- Test: none yet
+- Build: none (files are served as-is)
 
 ## Project layout
+The site is "Block Lobbers", a turn-based two-player artillery game (kids lob
+rocks, bouncers and bombs at each other across destructible blocky terrain).
+- `index.html` - page markup: canvas, HUD, start and end screens
+- `css/styles.css` - all styling (sizes use `cqw` so the UI scales with the game)
+- `js/audio.js` - retro sound effects synthesized with the Web Audio API (no audio files)
+- `js/terrain.js` - block grid, terrain generators (hills, mountain, canyon, islands), cratering, drawing
+- `js/game.js` - game rules, physics, damage, effects and canvas rendering; tuning constants
+  (`WEAPONS`, `MAX_LIFE`, `GRAVITY`, `MAX_SPEED`) are at the top
+- `js/main.js` - DOM wiring: start screen, HUD updates, keyboard, end screen
 - `sample-data/` - fake/demo data only (see Data rules)
-- TODO: describe main folders as they're added
+
+Scripts are classic (non-module) scripts sharing a `window.Lobbers` namespace, so
+the game still works when `index.html` is opened directly from disk.
+
+## Game design decisions (agreed with owner)
+- 2 players on one keyboard; 100 life each; play continues until someone runs out of life (no turn limit).
+- →/↑ raise angle, ←/↓ lower angle (angle is measured toward the opponent), numpad +/− (or main-keyboard +/−)
+  for power, Shift = fine steps, 1/2/3 or Tab weapon, Space fire, M mute. Instructions live in an info (i) dialog.
+  No turn timer, no wind.
+- Rock ∞ (20 dmg), Bouncer ×10 (25 dmg, bounces once), Bomb ×5 (35 dmg). Damage falls off linearly with distance.
+- Aim line follows the exact predicted flight (`predictPath`, same physics as the real shot) up to first
+  contact. Aim assist level 0-3 (set in the info dialog, saved in localStorage, changeable mid-game):
+  0 = short piece whose length grows with power, 1/2/3 = 30%/60%/90% of the flight. No arrowhead.
+- Pixel art (terrain, characters at 2x scale, effects) is drawn on the 960x540 `#game` canvas; name tags,
+  aim arrow, last-shot path and damage numbers are drawn crisp on the full-resolution `#overlay` canvas.
+- Player names are typed on the start screen and stored in the browser's localStorage only;
+  never hard-code real names in the repo.
 
 ## Git workflow
 - Never commit directly to `main`. Work on a feature branch and open a pull request.

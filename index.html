@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Block Lobbers</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <main class="page">
+    <div class="stage" id="stage">
+      <canvas id="game" width="960" height="540" role="img"
+        aria-label="Game field: two players on blocky terrain"></canvas>
+      <canvas id="overlay" aria-hidden="true"></canvas>
+
+      <!-- Top: one card per player with name, life bar and turns used -->
+      <div class="hud-top" id="hud-top" hidden>
+        <section class="player-card p1" id="card-0" aria-label="Player 1">
+          <div class="pc-head">
+            <span class="swatch" aria-hidden="true"></span>
+            <span class="pc-name"></span>
+            <span class="pc-life-num"></span>
+          </div>
+          <div class="life-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+            <div class="life-chip"></div>
+            <div class="life-fill"></div>
+          </div>
+        </section>
+        <div class="hud-center">
+          <div class="terrain-name" id="terrain-name"></div>
+          <div class="turn-label" id="turn-label"></div>
+        </div>
+        <section class="player-card p2" id="card-1" aria-label="Player 2">
+          <div class="pc-head">
+            <span class="swatch" aria-hidden="true"></span>
+            <span class="pc-name"></span>
+            <span class="pc-life-num"></span>
+          </div>
+          <div class="life-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+            <div class="life-chip"></div>
+            <div class="life-fill"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Bottom: controls for the player whose turn it is -->
+      <div class="hud-bottom" id="hud-bottom" hidden>
+        <div class="weapons" id="weapons"></div>
+        <div class="aim">
+          <div class="stat">
+            <span class="label">Angle</span>
+            <span class="stat-value" id="angle-val"></span>
+          </div>
+          <div class="stat">
+            <span class="label">Power</span>
+            <span class="power-row">
+              <span class="power-bar"><span id="power-fill"></span></span>
+              <span class="stat-value" id="power-val"></span>
+            </span>
+          </div>
+        </div>
+        <button type="button" class="mute-btn" id="mute-btn" aria-pressed="false">Sound on <kbd>M</kbd></button>
+        <button type="button" class="info-btn" data-help aria-label="How to play">i</button>
+      </div>
+
+      <div class="banner" id="banner" aria-hidden="true">
+        <div class="banner-title"></div>
+        <div class="banner-sub"></div>
+      </div>
+
+      <!-- Start screen -->
+      <div class="overlay" id="title-screen">
+        <form class="panel" id="start-form">
+          <h1 class="logo"><span>Block</span> Lobbers</h1>
+          <p class="tagline">Take turns lobbing rocks, bouncers and bombs.
+            Last one standing wins!</p>
+
+          <fieldset>
+            <legend>Players</legend>
+            <div class="names">
+              <div class="name-field p1">
+                <label for="name-0">Blue player</label>
+                <input id="name-0" maxlength="12" autocomplete="off" placeholder="Player 1">
+              </div>
+              <div class="name-field p2">
+                <label for="name-1">Orange player</label>
+                <input id="name-1" maxlength="12" autocomplete="off" placeholder="Player 2">
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Terrain</legend>
+            <div class="chips" id="terrain-chips">
+              <label class="chip"><input type="radio" name="terrain" value="random" checked><span>Random</span></label>
+              <label class="chip"><input type="radio" name="terrain" value="hills"><span>Rolling Hills</span></label>
+              <label class="chip"><input type="radio" name="terrain" value="mountain"><span>Big Mountain</span></label>
+              <label class="chip"><input type="radio" name="terrain" value="canyon"><span>Canyon</span></label>
+              <label class="chip"><input type="radio" name="terrain" value="islands"><span>Islands</span></label>
+            </div>
+          </fieldset>
+
+          <button type="submit" class="btn-primary">Start <kbd>Enter</kbd></button>
+
+          <p class="howto">
+            <button type="button" class="info-btn" data-help aria-label="How to play">i</button>
+            How to play
+          </p>
+        </form>
+      </div>
+
+      <!-- End screen -->
+      <div class="overlay" id="over-screen" hidden>
+        <div class="panel over-panel" role="dialog" aria-labelledby="over-title">
+          <h2 class="over-title" id="over-title"></h2>
+          <p class="over-detail" id="over-detail"></p>
+          <div class="over-buttons">
+            <button type="button" class="btn-primary" id="again-btn">Play again <kbd>Enter</kbd></button>
+            <button type="button" class="btn-secondary" id="names-btn">Change players <kbd>Esc</kbd></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- How to play -->
+    <dialog class="help" id="help" aria-labelledby="help-title">
+      <h2 id="help-title">How to play</h2>
+      <div class="assist">
+        <p class="assist-label" id="assist-label"><b>Aim assist</b>: how much of the flight path the aim line shows</p>
+        <div class="chips" role="radiogroup" aria-labelledby="assist-label">
+          <label class="chip"><input type="radio" name="assist" value="0" checked><span>0 · Short</span></label>
+          <label class="chip"><input type="radio" name="assist" value="1"><span>1 · 30%</span></label>
+          <label class="chip"><input type="radio" name="assist" value="2"><span>2 · 60%</span></label>
+          <label class="chip"><input type="radio" name="assist" value="3"><span>3 · 90%</span></label>
+        </div>
+      </div>
+      <table class="keys">
+        <tbody>
+          <tr><th scope="row"><kbd>→</kbd> or <kbd>↑</kbd></th><td>Aim higher (bigger angle)</td></tr>
+          <tr><th scope="row"><kbd>←</kbd> or <kbd>↓</kbd></th><td>Aim lower (smaller angle)</td></tr>
+          <tr><th scope="row"><kbd>+</kbd> / <kbd>−</kbd></th><td>More / less power (number pad, or the + and − keys)</td></tr>
+          <tr><th scope="row">Hold <kbd>Shift</kbd></th><td>Change angle or power in small steps</td></tr>
+          <tr><th scope="row"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or <kbd>Tab</kbd></th><td>Choose weapon</td></tr>
+          <tr><th scope="row"><kbd>Space</kbd></th><td>Fire!</td></tr>
+          <tr><th scope="row"><kbd>M</kbd></th><td>Sound on / off</td></tr>
+        </tbody>
+      </table>
+      <form method="dialog">
+        <button class="btn-primary" type="submit">Got it</button>
+      </form>
+    </dialog>
+
+    <div class="visually-hidden" id="announcer" aria-live="polite"></div>
+  </main>
+
+  <script src="js/audio.js"></script>
+  <script src="js/terrain.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
