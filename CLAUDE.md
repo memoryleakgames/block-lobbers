@@ -1,19 +1,23 @@
-# [PROJECT NAME]
+# claude-test-1
 
-[One-line description]
+First test of a claude code project in github
 
 ## Stack
-- [Main stack, e.g. static HTML/JS, Python, React]
-- TODO: list frameworks, libraries, and hosting as they're chosen
+- Static HTML, CSS, and plain JavaScript: no framework, no build step, no dependencies
+- Hosting: none yet (GitHub Pages would work as-is; see Deployment)
+- TODO: list frameworks/libraries here if any are added later
 
 ## Commands
-- Run locally: TODO
-- Test: TODO
-- Build: TODO
+- Run locally: open `index.html` in a browser, or serve the folder with
+  `python -m http.server 8000` (works on Windows, macOS, and Linux) and visit http://localhost:8000
+- Test: none yet
+- Build: none (files are served as-is)
 
 ## Project layout
+- `index.html` - main page
+- `css/styles.css` - styles
+- `js/main.js` - page behavior
 - `sample-data/` - fake/demo data only (see Data rules)
-- TODO: describe main folders as they're added
 
 ## Git workflow
 - Never commit directly to `main`. Work on a feature branch and open a pull request.
