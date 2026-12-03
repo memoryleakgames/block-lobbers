@@ -21,7 +21,7 @@ rocks, bouncers and bombs at each other across destructible blocky terrain).
 - `js/audio.js` - retro sound effects synthesized with the Web Audio API (no audio files)
 - `js/terrain.js` - block grid, terrain generators (hills, mountain, canyon, islands), cratering, drawing
 - `js/game.js` - game rules, physics, damage, effects and canvas rendering; tuning constants
-  (`WEAPONS`, `TURNS`, `MAX_LIFE`, `GRAVITY`, `MAX_SPEED`) are at the top
+  (`WEAPONS`, `MAX_LIFE`, `GRAVITY`, `MAX_SPEED`) are at the top
 - `js/main.js` - DOM wiring: start screen, HUD updates, keyboard, end screen
 - `sample-data/` - fake/demo data only (see Data rules)
 
