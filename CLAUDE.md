@@ -29,9 +29,13 @@ Scripts are classic (non-module) scripts sharing a `window.Lobbers` namespace, s
 the game still works when `index.html` is opened directly from disk.
 
 ## Game design decisions (agreed with owner)
-- 2 players on one keyboard; 5 turns each; 100 life; most life after 10 shots wins, or KO first.
-- ←/→ angle, ↑/↓ power (Shift = fine), 1/2/3 or Tab weapon, Space fire, M mute. No turn timer, no wind.
-- Rock ∞ (20 dmg), Bouncer ×3 (25 dmg, bounces once), Bomb ×2 (35 dmg). Damage falls off linearly with distance.
+- 2 players on one keyboard; 100 life each; play continues until someone runs out of life (no turn limit).
+- →/↑ raise angle, ←/↓ lower angle (angle is measured toward the opponent), numpad +/− (or main-keyboard +/−)
+  for power, Shift = fine steps, 1/2/3 or Tab weapon, Space fire, M mute. Instructions live in an info (i) dialog.
+  No turn timer, no wind.
+- Rock ∞ (20 dmg), Bouncer ×10 (25 dmg, bounces once), Bomb ×5 (35 dmg). Damage falls off linearly with distance.
+- Pixel art (terrain, characters at 2x scale, effects) is drawn on the 960x540 `#game` canvas; name tags,
+  aim arrow, last-shot path and damage numbers are drawn crisp on the full-resolution `#overlay` canvas.
 - Player names are typed on the start screen and stored in the browser's localStorage only;
   never hard-code real names in the repo.
 

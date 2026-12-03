@@ -224,9 +224,9 @@
     // Makes a small flat ledge for a character to stand on.
     flattenAround(cx, row) {
       const fill = this.cellAt(cx, row) || T.DIRT;
-      for (let x = cx - 1; x <= cx + 1; x++) {
+      for (let x = cx - 2; x <= cx + 2; x++) {
         if (x < 0 || x >= GW) continue;
-        for (let y = Math.max(0, row - 7); y < row; y++) this.grid[y * GW + x] = T.AIR;
+        for (let y = Math.max(0, row - 12); y < row; y++) this.grid[y * GW + x] = T.AIR;
         for (let y = row; y < GH; y++) {
           const i = y * GW + x;
           if (this.grid[i]) break;

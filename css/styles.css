@@ -55,6 +55,14 @@ canvas {
   image-rendering: pixelated;
 }
 
+/* Smooth layer for name tags, aim arrow and numbers, drawn on top of the pixel art. */
+#overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  image-rendering: auto;
+}
+
 [hidden] {
   display: none !important;
 }
@@ -92,7 +100,7 @@ kbd {
   background: var(--panel);
   border: 2px solid var(--panel-border);
   border-radius: 0.8em;
-  padding: 0.5em 0.8em 0.55em;
+  padding: 0.4em 0.7em 0.5em;
   backdrop-filter: blur(6px);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
@@ -118,7 +126,7 @@ kbd {
   gap: 0.5em;
   font-family: var(--mono);
   font-weight: 700;
-  font-size: 1.15em;
+  font-size: 0.85em;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -155,8 +163,8 @@ kbd {
 
 .life-bar {
   position: relative;
-  height: 1em;
-  margin-top: 0.4em;
+  height: 0.85em;
+  margin-top: 0.3em;
   background: rgba(0, 0, 0, 0.5);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 0.3em;
@@ -196,31 +204,6 @@ kbd {
 
 .life-fill.low {
   background: linear-gradient(#f87171, #dc2626);
-}
-
-.pips {
-  display: flex;
-  gap: 0.3em;
-  margin-top: 0.45em;
-}
-
-.p2 .pips {
-  justify-content: flex-end;
-}
-
-.pip {
-  width: 0.9em;
-  height: 0.5em;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.2);
-}
-
-.p1 .pip.used {
-  background: var(--p1);
-}
-
-.p2 .pip.used {
-  background: var(--p2);
 }
 
 .hud-center {
@@ -377,12 +360,6 @@ kbd {
   background: linear-gradient(90deg, #22c55e, #facc15 55%, #ef4444) left / 6em 100% no-repeat;
 }
 
-.hint {
-  font-size: 0.7em;
-  color: var(--muted);
-  line-height: 1.7;
-}
-
 .mute-btn {
   font: inherit;
   font-size: 0.75em;
@@ -396,6 +373,87 @@ kbd {
 
 .mute-btn[aria-pressed="true"] {
   color: #fca5a5;
+}
+
+.info-btn {
+  width: 1.9em;
+  height: 1.9em;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+  font: 700 0.9em/1 Georgia, "Times New Roman", serif;
+  font-style: italic;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.info-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* ---------- How-to-play dialog ---------- */
+
+.help {
+  width: min(92vw, 560px);
+  max-height: 90vh;
+  padding: 22px 26px;
+  color: var(--text);
+  background: var(--panel-solid);
+  border: 2px solid var(--panel-border);
+  border-radius: 14px;
+  box-shadow: 0 1em 3em rgba(0, 0, 0, 0.5);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.help::backdrop {
+  background: rgba(8, 12, 24, 0.6);
+}
+
+.help h2 {
+  margin: 0 0 12px;
+  font-family: var(--mono);
+  font-size: 24px;
+  color: var(--accent);
+}
+
+.keys {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.keys th,
+.keys td {
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.keys th {
+  width: 40%;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.rules {
+  margin: 14px 0 0;
+  padding-left: 1.2em;
+  color: var(--muted);
+}
+
+.rules li + li {
+  margin-top: 4px;
+}
+
+.rules b {
+  color: var(--text);
+}
+
+.help .btn-primary {
+  font-size: 18px;
 }
 
 /* ---------- Turn banner ---------- */

@@ -7,15 +7,14 @@
 
   const GRAVITY = 320; // pixels per second squared
   const MAX_SPEED = 640; // launch speed at 100 power
-  const TURNS = 5; // turns per player
   const MAX_LIFE = 100;
   const STEP = 1 / 120; // fixed physics time step
 
   // crater = terrain removed (px), radius = damage reach (px), damage = max damage at the center.
   const WEAPONS = [
     { id: "rock", name: "Rock", ammo: Infinity, crater: 20, radius: 30, damage: 20, bounces: 0, size: 1 },
-    { id: "bouncer", name: "Bouncer", ammo: 3, crater: 28, radius: 42, damage: 25, bounces: 1, size: 2 },
-    { id: "bomb", name: "Bomb", ammo: 2, crater: 46, radius: 62, damage: 35, bounces: 0, size: 3 },
+    { id: "bouncer", name: "Bouncer", ammo: 10, crater: 28, radius: 42, damage: 25, bounces: 1, size: 2 },
+    { id: "bomb", name: "Bomb", ammo: 5, crater: 46, radius: 62, damage: 35, bounces: 0, size: 3 },
   ];
 
   const STYLES = [
@@ -23,15 +22,31 @@
     { shirt: "#f97316", shirtDark: "#c2410c", hair: "#c8902f", pants: "#3f2a1d", path: "rgba(254,215,170,0.8)" },
   ];
   const SKIN = "#f2c28b";
-  const HALF_W = 6; // character hitbox half-width
-  const BODY_H = 27; // character height
+  const HALF_W = 11; // character hitbox half-width
+  const BODY_H = 54; // character height
+  const SHOULDER = 30; // height of the throwing arm above the feet
+
+  // Keyboard controls, by physical key (event.code).
+  // "+" / "-" on the main keyboard also work, for laptops without a number pad.
+  const ACTIONS = {
+    ArrowRight: "angleUp",
+    ArrowUp: "angleUp",
+    ArrowLeft: "angleDown",
+    ArrowDown: "angleDown",
+    NumpadAdd: "powerUp",
+    Equal: "powerUp",
+    NumpadSubtract: "powerDown",
+    Minus: "powerDown",
+  };
 
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   class Game {
-    constructor(canvas, sound, hooks) {
+    constructor(canvas, overlay, sound, hooks) {
       this.canvas = canvas;
+      this.overlay = overlay;
+      this.octx = overlay.getContext("2d");
       canvas.width = W;
       canvas.height = H;
       this.ctx = canvas.getContext("2d");
@@ -89,7 +104,9 @@
         x: 0,
         y: 0,
         life: MAX_LIFE,
-        angle: i === 0 ? 45 : 135, // degrees: 0 = right, 90 = straight up, 180 = left
+        // Angle above the ground toward the other player: 0 = flat, 90 = straight up,
+        // over 90 = leaning backwards.
+        angle: 45,
         power: 55,
         weapon: 0,
         ammo: WEAPONS.map((w) => w.ammo),
@@ -122,7 +139,7 @@
           cx = Math.floor(frac * GW);
           const row = t.surfaceRow(cx);
           if (t.waterRow && row >= t.waterRow - 3) continue; // not in the water
-          if (row < 12) continue; // not squashed against the top
+          if (row < 18) continue; // leave room above the head
           break;
         }
         const row = t.surfaceRow(cx);
@@ -137,8 +154,8 @@
       const p = this.players[this.cur];
       this.state = "aiming";
       if (p.ammo[p.weapon] <= 0) p.weapon = 0;
-      this.hooks.onBanner(`${p.name}'s turn`, `Turn ${p.turns + 1} of ${TURNS}`, this.cur);
-      this.hooks.onAnnounce(`${p.name}'s turn. Turn ${p.turns + 1} of ${TURNS}.`);
+      this.hooks.onBanner(`${p.name}'s turn`, `Turn ${p.turns + 1}`, this.cur);
+      this.hooks.onAnnounce(`${p.name}'s turn.`);
       this.sound.turn();
     }
 
@@ -149,16 +166,16 @@
       if (e.key === "Shift") this.fine = true;
       if (this.state === "title" || this.state === "over") return false;
       const k = e.key;
-      const isArrow = k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown";
-      if (isArrow || k === " " || k === "Tab") {
+      const action = ACTIONS[e.code];
+      if (action || k === " " || k === "Tab") {
         if (this.state !== "aiming") return true;
       } else if (this.state !== "aiming") {
         return false;
       }
-      if (isArrow) {
-        if (!this.keys.has(k)) {
-          this.keys.set(k, 0);
-          this.adjustAim(k, 1); // a single tap moves by one step
+      if (action) {
+        if (!this.keys.has(e.code)) {
+          this.keys.set(e.code, 0);
+          this.adjustAim(action, 1); // a single tap moves by one step
         }
         return true;
       }
@@ -187,7 +204,7 @@
 
     keyUp(e) {
       if (e.key === "Shift") this.fine = false;
-      this.keys.delete(e.key);
+      this.keys.delete(e.code);
     }
 
     releaseKeys() {
@@ -195,13 +212,13 @@
       this.fine = false;
     }
 
-    adjustAim(k, amount) {
+    adjustAim(action, amount) {
       const p = this.players[this.cur];
       const before = Math.round(p.angle) * 1000 + Math.round(p.power);
-      if (k === "ArrowLeft") p.angle = clamp(p.angle + amount, 0, 180);
-      if (k === "ArrowRight") p.angle = clamp(p.angle - amount, 0, 180);
-      if (k === "ArrowUp") p.power = clamp(p.power + amount, 5, 100);
-      if (k === "ArrowDown") p.power = clamp(p.power - amount, 5, 100);
+      if (action === "angleUp") p.angle = clamp(p.angle + amount, 0, 180);
+      if (action === "angleDown") p.angle = clamp(p.angle - amount, 0, 180);
+      if (action === "powerUp") p.power = clamp(p.power + amount, 5, 100);
+      if (action === "powerDown") p.power = clamp(p.power - amount, 5, 100);
       if (Math.round(p.angle) * 1000 + Math.round(p.power) !== before) this.sound.tick();
     }
 
@@ -227,15 +244,15 @@
         return;
       }
       p.ammo[p.weapon] -= 1;
-      const a = (Math.round(p.angle) * Math.PI) / 180;
+      const a = (this.screenAngle(p) * Math.PI) / 180;
       const speed = (Math.round(p.power) / 100) * MAX_SPEED;
       const sx = p.x;
-      const sy = p.y - 15;
+      const sy = p.y - SHOULDER;
       this.proj = {
         w,
         shooter: p,
-        x: sx + Math.cos(a) * 10,
-        y: sy - Math.sin(a) * 10,
+        x: sx + Math.cos(a) * 20,
+        y: sy - Math.sin(a) * 20,
         vx: Math.cos(a) * speed,
         vy: -Math.sin(a) * speed,
         bounces: w.bounces,
@@ -257,13 +274,14 @@
       this.lastFrame = now;
 
       if (this.state === "aiming") {
-        for (const [k, held] of this.keys) {
+        for (const [code, held] of this.keys) {
           const t = held + dt;
-          this.keys.set(k, t);
+          this.keys.set(code, t);
           if (t > 0.22) {
-            const isAngle = k === "ArrowLeft" || k === "ArrowRight";
+            const action = ACTIONS[code];
+            const isAngle = action.startsWith("angle");
             const rate = isAngle ? (this.fine ? 10 : 45) : this.fine ? 8 : 40;
-            this.adjustAim(k, rate * dt);
+            this.adjustAim(action, rate * dt);
           }
         }
       }
@@ -346,7 +364,7 @@
 
         p.x = nx;
         p.y = ny;
-        if (!p.leftShooter && Math.hypot(p.x - p.shooter.x, p.y - (p.shooter.y - 14)) > 20) {
+        if (!p.leftShooter && Math.hypot(p.x - p.shooter.x, p.y - (p.shooter.y - 28)) > 40) {
           p.leftShooter = true;
         }
       }
@@ -356,6 +374,11 @@
       p.trail.push([p.x, p.y]);
       if (p.trail.length > 14) p.trail.shift();
       if (p.age > 15) this.endShot(p.x, p.y, "miss"); // safety net
+    }
+
+    // Direction in screen terms: 0 = right, 90 = up, 180 = left.
+    screenAngle(pl) {
+      return pl.i === 0 ? Math.round(pl.angle) : 180 - Math.round(pl.angle);
     }
 
     hitsPlayer(pl, x, y) {
@@ -469,8 +492,8 @@
     damage(pl, dmg, label) {
       pl.life = Math.max(0, pl.life - dmg);
       pl.hurtT = 0.6;
-      this.texts.push({ x: pl.x, y: pl.y - 40, text: `-${dmg}`, color: "#ff6b6b", t: 0, big: true });
-      if (label) this.texts.push({ x: pl.x, y: pl.y - 58, text: label, color: "#fde047", t: 0 });
+      this.texts.push({ x: pl.x, y: pl.y - 70, text: `-${dmg}`, color: "#ff6b6b", t: 0, big: true });
+      if (label) this.texts.push({ x: pl.x, y: pl.y - 92, text: label, color: "#fde047", t: 0 });
       this.sound.hurt();
       this.hooks.onAnnounce(`${pl.name} loses ${dmg} life. ${pl.life} left.`);
     }
@@ -485,21 +508,17 @@
       const p = this.players[this.cur];
       p.turns += 1;
       const alive = this.players.filter((pl) => pl.life > 0);
-      if (alive.length < 2) return this.finish(alive[0] || null, "ko");
-      if (this.players.every((pl) => pl.turns >= TURNS)) {
-        const [a, b] = this.players;
-        return this.finish(a.life === b.life ? null : a.life > b.life ? a : b, "turns");
-      }
+      if (alive.length < 2) return this.finish(alive[0] || null);
       this.cur = 1 - this.cur;
       this.startTurn();
     }
 
-    finish(winner, how) {
+    finish(winner) {
       this.state = "over";
       this.winner = winner;
       this.overT = 0;
       this.overShown = false;
-      this.result = { winner, how, players: this.players };
+      this.result = { winner, players: this.players };
       if (winner) {
         winner.winT = 0.001;
         this.sound.win();
@@ -512,7 +531,7 @@
 
     supported(pl) {
       const t = this.terrain;
-      return t.solidAt(pl.x - 5, pl.y) || t.solidAt(pl.x, pl.y) || t.solidAt(pl.x + 5, pl.y);
+      return t.solidAt(pl.x - 9, pl.y) || t.solidAt(pl.x, pl.y) || t.solidAt(pl.x + 9, pl.y);
     }
 
     updatePlayers(dt) {
@@ -542,7 +561,7 @@
           const dist = pl.y - pl.fallStartY;
           if (dist > 8) {
             this.sound.thud();
-            this.dust(pl.x, pl.y, 8);
+            this.dust(pl.x, pl.y, 12);
           }
           if (dist > 30) this.damage(pl, Math.min(25, Math.round((dist - 30) / 5)), "Ouch!");
         }
@@ -553,7 +572,7 @@
       for (let i = 0; i < n; i++) {
         this.particles.push({
           kind: "smoke",
-          x: x + rand(-6, 6),
+          x: x + rand(-10, 10),
           y: y - 2,
           vx: rand(-40, 40),
           vy: rand(-40, -10),
@@ -690,25 +709,47 @@
       c.imageSmoothingEnabled = false;
       c.fillStyle = this.theme.sky[1];
       c.fillRect(0, 0, W, H);
+      const sx = this.shake > 0 ? Math.round(rand(-1, 1) * this.shake) : 0;
+      const sy = this.shake > 0 ? Math.round(rand(-1, 1) * this.shake) : 0;
       c.save();
-      if (this.shake > 0) {
-        c.translate(Math.round(rand(-1, 1) * this.shake), Math.round(rand(-1, 1) * this.shake));
-      }
+      c.translate(sx, sy);
       c.drawImage(this.bgCanvas, 0, 0);
       this.drawClouds(c);
       c.drawImage(this.terrainCanvas, 0, 0);
-
-      if (this.state === "aiming") this.drawLastPath(c);
       this.players.forEach((pl) => this.drawPlayer(c, pl));
-      if (this.state === "aiming") this.drawAim(c);
       if (this.proj) this.drawProjectile(c);
       this.drawParticles(c, false);
       this.drawFlashes(c);
       if (this.terrain.waterY) this.drawWater(c);
       this.drawParticles(c, true);
-      this.drawTexts(c);
       if (this.proj && this.proj.y < 0) this.drawOffscreenMarker(c);
       c.restore();
+      this.renderOverlay(sx, sy);
+    }
+
+    // Smooth (non-pixel) layer at full screen resolution: name tags, aim line,
+    // last shot's path and floating numbers stay crisp at any size.
+    renderOverlay(sx, sy) {
+      const o = this.overlay;
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.round(o.clientWidth * dpr);
+      const h = Math.round(o.clientHeight * dpr);
+      if (!w || !h) return;
+      if (o.width !== w || o.height !== h) {
+        o.width = w;
+        o.height = h;
+      }
+      const c = this.octx;
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, w, h);
+      const k = w / W;
+      c.setTransform(k, 0, 0, k, sx * k, sy * k);
+      if (this.state === "aiming") {
+        this.drawLastPath(c);
+        this.drawAim(c);
+      }
+      this.players.forEach((pl) => this.drawNameTag(c, pl));
+      this.drawTexts(c);
     }
 
     drawClouds(c) {
@@ -725,80 +766,107 @@
 
     drawLastPath(c) {
       const p = this.players[this.cur];
-      if (!p.lastPath) return;
-      c.fillStyle = p.style.path;
-      p.lastPath.forEach(([x, y], i) => {
-        if (i % 3 === 0 && y > -10) c.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
-      });
+      if (!p.lastPath || p.lastPath.length < 2) return;
+      c.save();
+      c.lineWidth = 2;
+      c.lineJoin = "round";
+      c.lineCap = "round";
+      c.setLineDash([8, 7]);
+      c.strokeStyle = p.style.path;
+      c.beginPath();
+      p.lastPath.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+      c.stroke();
+      // Small ring where it landed.
+      const [ex, ey] = p.lastPath[p.lastPath.length - 1];
+      c.setLineDash([]);
+      c.beginPath();
+      c.arc(ex, ey, 5, 0, Math.PI * 2);
+      c.stroke();
+      c.restore();
     }
 
+    playerY(pl) {
+      let y = Math.round(pl.y);
+      if (pl.winT > 0) y -= Math.round(Math.abs(Math.sin(pl.winT * 7)) * 24);
+      return y;
+    }
+
+    // Blocky character, drawn at 2x so each "pixel" is 2x2.
     drawPlayer(c, pl) {
       const s = pl.style;
-      const x = Math.round(pl.x);
-      let y = Math.round(pl.y);
-      if (pl.winT > 0) y -= Math.round(Math.abs(Math.sin(pl.winT * 7)) * 14);
-      const face = pl.angle <= 90 ? 1 : -1;
+      const face = this.screenAngle(pl) <= 90 ? 1 : -1;
       const flash = pl.hurtT > 0 && Math.floor(pl.hurtT * 20) % 2 === 0;
       const col = (v) => (flash ? "#ffffff" : v);
 
-      // Soft shadow on the ground.
       if (!pl.falling) {
         c.fillStyle = "rgba(0,0,0,0.22)";
-        c.fillRect(x - 7, Math.round(pl.y) - 1, 14, 2);
+        c.fillRect(Math.round(pl.x) - 13, Math.round(pl.y) - 2, 26, 3);
       }
+      c.save();
+      c.translate(Math.round(pl.x), this.playerY(pl));
+      c.scale(2, 2);
       // Legs and shoes.
       c.fillStyle = col(s.pants);
-      c.fillRect(x - 5, y - 9, 4, 9);
-      c.fillRect(x + 1, y - 9, 4, 9);
+      c.fillRect(-5, -9, 4, 9);
+      c.fillRect(1, -9, 4, 9);
       c.fillStyle = col("#2b2b2b");
-      c.fillRect(x - 5, y - 2, 4, 2);
-      c.fillRect(x + 1, y - 2, 4, 2);
+      c.fillRect(-5, -2, 4, 2);
+      c.fillRect(1, -2, 4, 2);
       // Body.
       c.fillStyle = col(s.shirt);
-      c.fillRect(x - 6, y - 18, 12, 10);
+      c.fillRect(-6, -18, 12, 10);
       c.fillStyle = col(s.shirtDark);
-      c.fillRect(face > 0 ? x - 6 : x + 4, y - 18, 2, 10);
-      c.fillRect(x - 6, y - 10, 12, 2);
+      c.fillRect(face > 0 ? -6 : 4, -18, 2, 10);
+      c.fillRect(-6, -10, 12, 2);
       // Head, hair and eye.
       c.fillStyle = col(SKIN);
-      c.fillRect(x - 5, y - 27, 10, 9);
+      c.fillRect(-5, -27, 10, 9);
       c.fillStyle = col(s.hair);
-      c.fillRect(x - 5, y - 28, 10, 3);
-      c.fillRect(face > 0 ? x - 5 : x + 2, y - 26, 3, 5);
+      c.fillRect(-5, -28, 10, 3);
+      c.fillRect(face > 0 ? -5 : 2, -26, 3, 5);
       c.fillStyle = col("#1b1b1b");
-      c.fillRect(face > 0 ? x + 1 : x - 3, y - 23, 2, 2);
+      c.fillRect(face > 0 ? 1 : -3, -23, 2, 2);
       // Throwing arm points where the player is aiming.
-      c.save();
-      c.translate(x, y - 15);
-      c.rotate((-pl.angle * Math.PI) / 180);
+      c.translate(0, -15);
+      c.rotate((-this.screenAngle(pl) * Math.PI) / 180);
       c.fillStyle = col(s.shirtDark);
       c.fillRect(0, -1.5, 8, 3);
       c.fillStyle = col(SKIN);
       c.fillRect(7, -1.5, 3, 3);
       c.restore();
+    }
 
-      // Name tag.
-      c.font = "bold 11px 'Segoe UI', system-ui, sans-serif";
-      const tw = Math.ceil(c.measureText(pl.name).width);
-      const bx = x - Math.round(tw / 2) - 9;
-      const by = y - 48;
-      c.fillStyle = "rgba(12,18,34,0.78)";
-      this.roundRect(c, bx, by, tw + 18, 15, 4);
-      c.fillStyle = s.shirt;
-      c.fillRect(bx + 5, by + 5, 5, 5);
+    drawNameTag(c, pl) {
+      const x = pl.x;
+      const y = this.playerY(pl);
+      c.font = "700 13px 'Segoe UI', system-ui, -apple-system, sans-serif";
+      const tw = c.measureText(pl.name).width;
+      const w = tw + 26;
+      const bx = x - w / 2;
+      const by = y - BODY_H - 30;
+      c.fillStyle = "rgba(12,18,34,0.8)";
+      this.roundRect(c, bx, by, w, 20, 6);
+      c.fillStyle = pl.style.shirt;
+      this.roundRect(c, bx + 7, by + 6, 8, 8, 2);
       c.fillStyle = "#ffffff";
       c.textBaseline = "middle";
       c.textAlign = "left";
-      c.fillText(pl.name, bx + 13, by + 8);
+      c.fillText(pl.name, bx + 19, by + 10.5);
 
       // Bouncing arrow over the player whose turn it is.
       if (this.state === "aiming" && pl === this.players[this.cur]) {
-        const ay = by - 10 + Math.round(Math.sin(this.time * 6) * 2);
+        const ay = by - 16 + Math.sin(this.time * 6) * 2.5;
+        c.beginPath();
+        c.moveTo(x - 8, ay);
+        c.lineTo(x + 8, ay);
+        c.lineTo(x, ay + 10);
+        c.closePath();
         c.fillStyle = "#fde047";
-        c.fillRect(x - 4, ay, 8, 2);
-        c.fillRect(x - 3, ay + 2, 6, 2);
-        c.fillRect(x - 2, ay + 4, 4, 2);
-        c.fillRect(x - 1, ay + 6, 2, 2);
+        c.strokeStyle = "rgba(12,18,34,0.8)";
+        c.lineWidth = 2;
+        c.lineJoin = "round";
+        c.stroke();
+        c.fill();
       }
     }
 
@@ -813,23 +881,46 @@
       c.fill();
     }
 
+    // Arrow from the hand: direction = angle, length = power.
     drawAim(c) {
       const p = this.players[this.cur];
-      const a = (Math.round(p.angle) * Math.PI) / 180;
+      const a = (this.screenAngle(p) * Math.PI) / 180;
+      const dx = Math.cos(a);
+      const dy = -Math.sin(a);
       const ox = p.x;
-      const oy = p.y - 15;
-      const dots = 3 + Math.round(p.power / 12);
-      for (let i = 0; i < dots; i++) {
-        const d = 16 + i * 7;
-        const x = Math.round(ox + Math.cos(a) * d);
-        const y = Math.round(oy - Math.sin(a) * d);
-        c.globalAlpha = 1 - (i / dots) * 0.6;
-        c.fillStyle = "rgba(15,23,42,0.6)";
-        c.fillRect(x - 2, y - 2, 4, 4);
-        c.fillStyle = "#ffffff";
-        c.fillRect(x - 1, y - 1, 2, 2);
-      }
-      c.globalAlpha = 1;
+      const oy = p.y - SHOULDER;
+      const d0 = 26;
+      const d1 = d0 + 14 + p.power * 0.9;
+      const ex = ox + dx * d1;
+      const ey = oy + dy * d1;
+      c.save();
+      c.lineCap = "round";
+      c.lineJoin = "round";
+      const shaft = () => {
+        c.beginPath();
+        c.moveTo(ox + dx * d0, oy + dy * d0);
+        c.lineTo(ex - dx * 6, ey - dy * 6);
+        c.stroke();
+      };
+      const head = () => {
+        c.beginPath();
+        c.moveTo(ex + dx * 4, ey + dy * 4);
+        c.lineTo(ex - dx * 9 - dy * 7, ey - dy * 9 + dx * 7);
+        c.lineTo(ex - dx * 9 + dy * 7, ey - dy * 9 - dx * 7);
+        c.closePath();
+      };
+      c.strokeStyle = "rgba(12,18,34,0.55)";
+      c.lineWidth = 6;
+      shaft();
+      head();
+      c.stroke();
+      c.strokeStyle = "#ffffff";
+      c.fillStyle = "#ffffff";
+      c.lineWidth = 3;
+      shaft();
+      head();
+      c.fill();
+      c.restore();
     }
 
     drawProjectile(c) {
@@ -942,7 +1033,7 @@
       for (const t of this.texts) {
         const k = t.t / 1.4;
         c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-        c.font = `900 ${t.big ? 20 : 14}px 'Segoe UI', system-ui, sans-serif`;
+        c.font = `900 ${t.big ? 24 : 16}px 'Segoe UI', system-ui, sans-serif`;
         const y = Math.round(t.y - t.t * 28);
         c.lineWidth = 4;
         c.strokeStyle = "rgba(15,23,42,0.85)";
@@ -964,5 +1055,5 @@
     }
   }
 
-  Object.assign(L, { Game, WEAPONS, TURNS, MAX_LIFE });
+  Object.assign(L, { Game, WEAPONS, MAX_LIFE });
 })();

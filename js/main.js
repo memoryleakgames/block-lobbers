@@ -56,12 +56,6 @@
 
   const cards = [0, 1].map((i) => {
     const el = $(`card-${i}`);
-    const pips = el.querySelector(".pips");
-    for (let n = 0; n < L.TURNS; n++) {
-      const pip = document.createElement("span");
-      pip.className = "pip";
-      pips.appendChild(pip);
-    }
     return {
       el,
       name: el.querySelector(".pc-name"),
@@ -69,7 +63,6 @@
       bar: el.querySelector(".life-bar"),
       fill: el.querySelector(".life-fill"),
       chip: el.querySelector(".life-chip"),
-      pips: [...pips.children],
     };
   });
 
@@ -103,12 +96,11 @@
       set(c.bar, "aria-label", `${p.name} life`);
       set(c.el, "aria-label", p.name);
       set(c.el, "class:active", playing && game.cur === i);
-      c.pips.forEach((pip, n) => set(pip, "class:used", n < p.turns));
     });
 
     const p = game.players[game.cur];
     set($("terrain-name"), "text", game.theme.name);
-    set($("turn-label"), "text", playing ? `${p.name} · turn ${Math.min(p.turns + 1, L.TURNS)} of ${L.TURNS}` : "");
+    set($("turn-label"), "text", playing ? `${p.name}'s turn · ${p.turns + 1}` : "");
     set(hudBottom, "class:p2-turn", game.cur === 1);
 
     L.WEAPONS.forEach((w, i) => {
@@ -118,10 +110,7 @@
       set(weaponEls[i].querySelector(".ammo"), "text", left === Infinity ? "∞" : `×${left}`);
     });
 
-    // Show the angle as "how high above the ground", plus which way it points.
-    const a = Math.round(p.angle);
-    const elevation = a <= 90 ? a : 180 - a;
-    set($("angle-val"), "text", `${elevation}° ${a === 90 ? "↑" : a < 90 ? "→" : "←"}`);
+    set($("angle-val"), "text", `${Math.round(p.angle)}°`);
     const power = Math.round(p.power);
     set($("power-val"), "text", String(power));
     set($("power-fill"), "width", `${power}%`);
@@ -146,15 +135,12 @@
     let detail;
     if (!result.winner) {
       title = "It's a draw!";
-      detail = `Both players finished with ${a.life} life.`;
+      detail = "Both players ran out of life at the same time.";
     } else {
       const w = result.winner;
       const loser = w === a ? b : a;
       title = `${w.name} wins!`;
-      detail =
-        result.how === "ko"
-          ? `${loser.name} ran out of life.`
-          : `${w.name} had ${w.life} life left, ${loser.name} had ${loser.life}.`;
+      detail = `${loser.name} ran out of life. ${w.name} had ${w.life} left.`;
     }
     $("over-title").textContent = title;
     $("over-detail").textContent = detail;
@@ -163,7 +149,7 @@
     announce(`${title} ${detail}`);
   }
 
-  const game = new L.Game($("game"), sound, {
+  const game = new L.Game($("game"), $("overlay"), sound, {
     onBanner: showBanner,
     onAnnounce: announce,
     onGameOver: showGameOver,
@@ -218,7 +204,21 @@
     muteBtn.blur();
   });
 
+  // How-to-play dialog.
+  const help = $("help");
+  document.querySelectorAll("[data-help]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      game.releaseKeys();
+      help.showModal();
+    })
+  );
+  help.addEventListener("close", () => {
+    // Don't leave the info button focused, or Space would reopen it.
+    if (titleScreen.hidden && document.activeElement) document.activeElement.blur();
+  });
+
   window.addEventListener("keydown", (e) => {
+    if (help.open) return; // the dialog handles its own keys (Esc closes it)
     const typing = e.target instanceof HTMLInputElement && e.target.type !== "radio";
     if (!typing && (e.key === "m" || e.key === "M")) {
       toggleMute();

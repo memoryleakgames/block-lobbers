@@ -9,19 +9,21 @@ other. The ground breaks apart where shots land.
 ### How to play
 | Key | Action |
 | --- | --- |
-| ← → | Change angle |
-| ↑ ↓ | Change power |
+| → or ↑ | Aim higher (bigger angle) |
+| ← or ↓ | Aim lower (smaller angle) |
+| + / − (number pad or main keyboard) | More / less power |
 | Shift (hold) | Change in small steps |
 | 1 2 3 or Tab | Choose weapon |
 | Space | Fire |
 | M | Sound on/off |
 
-- Each player has **100 life** and **5 turns**.
+The (i) button in the game shows these instructions.
+
+- Each player has **100 life**. Take turns until someone runs out.
 - A closer hit does more damage. A direct hit does the most.
-- **Rock**: unlimited, up to 20 damage. **Bouncer**: 3 shots, bounces once, up to 25 damage.
-  **Bomb**: 2 shots, big blast, up to 35 damage.
+- **Rock**: unlimited, up to 20 damage. **Bouncer**: 10 shots, bounces once, up to 25 damage.
+  **Bomb**: 5 shots, big blast, up to 35 damage.
 - If the ground under a player is blown away, they fall, and a long fall hurts.
-- If a player's life reaches 0, the other player wins. Otherwise, whoever has more life after 5 turns each wins.
 
 Player names are typed on the start screen and saved only in your browser.
 

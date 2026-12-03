@@ -11,6 +11,7 @@
     <div class="stage" id="stage">
       <canvas id="game" width="960" height="540" role="img"
         aria-label="Game field: two players on blocky terrain"></canvas>
+      <canvas id="overlay" aria-hidden="true"></canvas>
 
       <!-- Top: one card per player with name, life bar and turns used -->
       <div class="hud-top" id="hud-top" hidden>
@@ -24,7 +25,6 @@
             <div class="life-chip"></div>
             <div class="life-fill"></div>
           </div>
-          <div class="pips" aria-hidden="true"></div>
         </section>
         <div class="hud-center">
           <div class="terrain-name" id="terrain-name"></div>
@@ -40,7 +40,6 @@
             <div class="life-chip"></div>
             <div class="life-fill"></div>
           </div>
-          <div class="pips" aria-hidden="true"></div>
         </section>
       </div>
 
@@ -60,11 +59,8 @@
             </span>
           </div>
         </div>
-        <div class="hint">
-          <kbd>←</kbd><kbd>→</kbd> angle · <kbd>↑</kbd><kbd>↓</kbd> power<br>
-          <kbd>Space</kbd> fire · <kbd>Shift</kbd> fine aim
-        </div>
         <button type="button" class="mute-btn" id="mute-btn" aria-pressed="false">Sound on <kbd>M</kbd></button>
+        <button type="button" class="info-btn" data-help aria-label="How to play">i</button>
       </div>
 
       <div class="banner" id="banner" aria-hidden="true">
@@ -77,7 +73,7 @@
         <form class="panel" id="start-form">
           <h1 class="logo"><span>Block</span> Lobbers</h1>
           <p class="tagline">Take turns lobbing rocks, bouncers and bombs.
-            Most life left after 5 turns each wins!</p>
+            Last one standing wins!</p>
 
           <fieldset>
             <legend>Players</legend>
@@ -107,8 +103,8 @@
           <button type="submit" class="btn-primary">Start <kbd>Enter</kbd></button>
 
           <p class="howto">
-            <kbd>←</kbd><kbd>→</kbd> aim · <kbd>↑</kbd><kbd>↓</kbd> power · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> weapon ·
-            <kbd>Space</kbd> fire · <kbd>M</kbd> mute
+            <button type="button" class="info-btn" data-help aria-label="How to play">i</button>
+            How to play
           </p>
         </form>
       </div>
@@ -125,6 +121,33 @@
         </div>
       </div>
     </div>
+
+    <!-- How to play -->
+    <dialog class="help" id="help" aria-labelledby="help-title">
+      <h2 id="help-title">How to play</h2>
+      <table class="keys">
+        <tbody>
+          <tr><th scope="row"><kbd>→</kbd> or <kbd>↑</kbd></th><td>Aim higher (bigger angle)</td></tr>
+          <tr><th scope="row"><kbd>←</kbd> or <kbd>↓</kbd></th><td>Aim lower (smaller angle)</td></tr>
+          <tr><th scope="row"><kbd>+</kbd> / <kbd>−</kbd></th><td>More / less power (number pad, or the + and − keys)</td></tr>
+          <tr><th scope="row">Hold <kbd>Shift</kbd></th><td>Change angle or power in small steps</td></tr>
+          <tr><th scope="row"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or <kbd>Tab</kbd></th><td>Choose weapon</td></tr>
+          <tr><th scope="row"><kbd>Space</kbd></th><td>Fire!</td></tr>
+          <tr><th scope="row"><kbd>M</kbd></th><td>Sound on / off</td></tr>
+        </tbody>
+      </table>
+      <ul class="rules">
+        <li>Take turns. The first player to run out of life loses.</li>
+        <li><b>Rock</b>: never runs out. <b>Bouncer</b>: 10 shots, bounces once before it explodes.
+          <b>Bomb</b>: 5 shots, the biggest blast.</li>
+        <li>The closer a blast is to you, the more it hurts. A direct hit hurts the most.</li>
+        <li>If the ground under you is blown away you fall, and a long fall hurts.</li>
+        <li>The dashed line shows where your last shot went.</li>
+      </ul>
+      <form method="dialog">
+        <button class="btn-primary" type="submit">Got it</button>
+      </form>
+    </dialog>
 
     <div class="visually-hidden" id="announcer" aria-live="polite"></div>
   </main>
