@@ -438,6 +438,28 @@ kbd {
   white-space: nowrap;
 }
 
+.help .assist {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.assist-label {
+  margin: 0 0 10px;
+}
+
+.help .chip span {
+  padding: 0.4em 0.9em;
+  white-space: nowrap;
+}
+
+.assist-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .rules {
   margin: 14px 0 0;
   padding-left: 1.2em;

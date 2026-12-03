@@ -156,6 +156,8 @@
     onFrame: updateHud,
   });
 
+  L.game = game; // handy for debugging from the browser console
+
   function currentNames() {
     return nameInputs.map((input, i) => input.value.trim() || `Player ${i + 1}`);
   }
@@ -203,6 +205,16 @@
     toggleMute();
     muteBtn.blur();
   });
+
+  // Aim assist level (0-3), saved in this browser.
+  const assistRadios = [...document.querySelectorAll('input[name="assist"]')];
+  function setAssist(level) {
+    game.assist = level;
+    assistRadios.forEach((r) => (r.checked = Number(r.value) === level));
+    store.set("lobbers.assist", level);
+  }
+  setAssist(Math.max(0, Math.min(3, Number(store.get("lobbers.assist", 0)) || 0)));
+  assistRadios.forEach((r) => r.addEventListener("change", () => setAssist(Number(r.value))));
 
   // How-to-play dialog.
   const help = $("help");

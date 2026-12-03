@@ -17,7 +17,9 @@ other. The ground breaks apart where shots land.
 | Space | Fire |
 | M | Sound on/off |
 
-The (i) button in the game shows these instructions.
+The (i) button in the game shows these instructions and the **aim assist** setting.
+Assist 0 shows a short aim line. Assist 1, 2 or 3 shows 30%, 60% or 90% of the exact flight path,
+and can be changed in the middle of a game.
 
 - Each player has **100 life**. Take turns until someone runs out.
 - A closer hit does more damage. A direct hit does the most.

@@ -67,6 +67,7 @@
       this.time = 0;
       this.keys = new Map(); // held arrow key -> seconds held
       this.fine = false; // Shift held for fine adjustment
+      this.assist = 0; // aim assist level 0-3 (how much of the flight path to show)
 
       this.setupMap("hills");
 
@@ -89,6 +90,7 @@
       this.terrain = new Terrain(id);
       this.theme = THEMES[id];
       this.terrainDirty = true;
+      this.terrainVersion = (this.terrainVersion || 0) + 1;
       this.renderBackground();
       this.makeClouds();
     }
@@ -244,17 +246,12 @@
         return;
       }
       p.ammo[p.weapon] -= 1;
-      const a = (this.screenAngle(p) * Math.PI) / 180;
-      const speed = (Math.round(p.power) / 100) * MAX_SPEED;
       const sx = p.x;
       const sy = p.y - SHOULDER;
       this.proj = {
+        ...this.launchState(p),
         w,
         shooter: p,
-        x: sx + Math.cos(a) * 20,
-        y: sy - Math.sin(a) * 20,
-        vx: Math.cos(a) * speed,
-        vy: -Math.sin(a) * speed,
         bounces: w.bounces,
         leftShooter: false,
         age: 0,
@@ -265,6 +262,60 @@
       this.state = "flying";
       this.keys.clear();
       this.sound.fire();
+    }
+
+    // Starting position and velocity of a shot. Used by both fire() and the
+    // aim preview, so the preview matches the real flight exactly.
+    launchState(p) {
+      const a = (this.screenAngle(p) * Math.PI) / 180;
+      const speed = (Math.round(p.power) / 100) * MAX_SPEED;
+      return {
+        x: p.x + Math.cos(a) * 20,
+        y: p.y - SHOULDER - Math.sin(a) * 20,
+        vx: Math.cos(a) * speed,
+        vy: -Math.sin(a) * speed,
+      };
+    }
+
+    // Simulates a shot with the same steps as updateProjectile() and returns its
+    // points up to where it would first touch ground, water, a player or leave
+    // the screen. Cached until the aim, player or terrain changes.
+    predictPath(p) {
+      const spots = this.players.map((pl) => `${pl.x},${Math.round(pl.y)}`).join("|");
+      const key = `${p.i}|${Math.round(p.angle)}|${Math.round(p.power)}|${this.terrainVersion}|${spots}`;
+      if (this.prediction && this.prediction.key === key) return this.prediction;
+      const t = this.terrain;
+      const q = this.launchState(p);
+      const pts = [[q.x, q.y]];
+      let leftShooter = false;
+      let done = false;
+      for (let step = 0; step < 15 / STEP && !done; step++) {
+        q.vy += GRAVITY * STEP;
+        const n = Math.max(1, Math.ceil((Math.hypot(q.vx, q.vy) * STEP) / 2));
+        for (let s = 0; s < n; s++) {
+          const nx = q.x + (q.vx * STEP) / n;
+          const ny = q.y + (q.vy * STEP) / n;
+          if (nx < -60 || nx > W + 60) done = true;
+          else if (t.waterY && ny >= t.waterY) done = true;
+          else if (this.players.some((pl) => (pl !== p || leftShooter) && this.hitsPlayer(pl, nx, ny))) done = true;
+          else if (t.solidAt(nx, ny)) done = true;
+          if (done) {
+            pts.push([nx, ny]);
+            break;
+          }
+          q.x = nx;
+          q.y = ny;
+          if (!leftShooter && Math.hypot(q.x - p.x, q.y - (p.y - 28)) > 40) leftShooter = true;
+        }
+        if (!done) pts.push([q.x, q.y]);
+      }
+      // Running distance along the path, used to show only part of it.
+      const dist = [0];
+      for (let i = 1; i < pts.length; i++) {
+        dist.push(dist[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      }
+      this.prediction = { key, pts, dist, total: dist[dist.length - 1] };
+      return this.prediction;
     }
 
     // ---------- Main loop ----------
@@ -405,6 +456,7 @@
 
       const removed = this.terrain.carve(x, y, w.crater);
       this.terrainDirty = true;
+      this.terrainVersion += 1;
 
       // Flying block debris.
       const count = Math.min(removed.length, 30 + w.size * 25);
@@ -881,45 +933,38 @@
       c.fill();
     }
 
-    // Arrow from the hand: direction = angle, length = power.
+    // Aim line: follows the real flight path. Assist level 0 shows a short piece
+    // whose length grows with power; levels 1-3 show 30%, 60% or 90% of the whole flight.
     drawAim(c) {
       const p = this.players[this.cur];
-      const a = (this.screenAngle(p) * Math.PI) / 180;
-      const dx = Math.cos(a);
-      const dy = -Math.sin(a);
-      const ox = p.x;
-      const oy = p.y - SHOULDER;
-      const d0 = 26;
-      const d1 = d0 + 14 + p.power * 0.9;
-      const ex = ox + dx * d1;
-      const ey = oy + dy * d1;
+      const path = this.predictPath(p);
+      const len =
+        this.assist === 0
+          ? Math.min(path.total, 30 + p.power * 0.9)
+          : path.total * [0, 0.3, 0.6, 0.9][this.assist];
+      if (len <= 0) return;
       c.save();
       c.lineCap = "round";
       c.lineJoin = "round";
-      const shaft = () => {
-        c.beginPath();
-        c.moveTo(ox + dx * d0, oy + dy * d0);
-        c.lineTo(ex - dx * 6, ey - dy * 6);
-        c.stroke();
-      };
-      const head = () => {
-        c.beginPath();
-        c.moveTo(ex + dx * 4, ey + dy * 4);
-        c.lineTo(ex - dx * 9 - dy * 7, ey - dy * 9 + dx * 7);
-        c.lineTo(ex - dx * 9 + dy * 7, ey - dy * 9 - dx * 7);
-        c.closePath();
-      };
+      c.beginPath();
+      c.moveTo(path.pts[0][0], path.pts[0][1]);
+      for (let i = 1; i < path.pts.length; i++) {
+        if (path.dist[i] >= len) {
+          // Stop partway along this segment.
+          const k = (len - path.dist[i - 1]) / (path.dist[i] - path.dist[i - 1]);
+          const [ax, ay] = path.pts[i - 1];
+          const [bx, by] = path.pts[i];
+          c.lineTo(ax + (bx - ax) * k, ay + (by - ay) * k);
+          break;
+        }
+        c.lineTo(path.pts[i][0], path.pts[i][1]);
+      }
       c.strokeStyle = "rgba(12,18,34,0.55)";
       c.lineWidth = 6;
-      shaft();
-      head();
       c.stroke();
       c.strokeStyle = "#ffffff";
-      c.fillStyle = "#ffffff";
       c.lineWidth = 3;
-      shaft();
-      head();
-      c.fill();
+      c.stroke();
       c.restore();
     }
 

@@ -34,6 +34,9 @@ the game still works when `index.html` is opened directly from disk.
   for power, Shift = fine steps, 1/2/3 or Tab weapon, Space fire, M mute. Instructions live in an info (i) dialog.
   No turn timer, no wind.
 - Rock ∞ (20 dmg), Bouncer ×10 (25 dmg, bounces once), Bomb ×5 (35 dmg). Damage falls off linearly with distance.
+- Aim line follows the exact predicted flight (`predictPath`, same physics as the real shot) up to first
+  contact. Aim assist level 0-3 (set in the info dialog, saved in localStorage, changeable mid-game):
+  0 = short piece whose length grows with power, 1/2/3 = 30%/60%/90% of the flight. No arrowhead.
 - Pixel art (terrain, characters at 2x scale, effects) is drawn on the 960x540 `#game` canvas; name tags,
   aim arrow, last-shot path and damage numbers are drawn crisp on the full-resolution `#overlay` canvas.
 - Player names are typed on the start screen and stored in the browser's localStorage only;
