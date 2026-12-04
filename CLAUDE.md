@@ -46,7 +46,7 @@ audio, terrain, weapons, characters, game, main.
   Big Boulder ×3 18 (huge crater), Firework ×1 30 (homes in after its peak), Air Drop ×2 3×18 (plane bombs the flare),
   Disco Ball ×1 22 lasers × 4 (no aiming, shooter immune).
 - Super weapons (×1 each, available from the start, no aiming): Giant Rubber Duck squashes the other player and
-  flattens the map, so the shooter wins (left standing on a pillar); Nuke wipes out the whole map and launches both
+  flattens the map, so the shooter wins (left standing on a pillar); Nuke (a distant missile launch, a very slow fall while both players say "oops.", then the blast) wipes out the whole map and launches both
   players, so everybody loses (draw). Both end the round immediately; the end screen explains what happened. Multi-blast weapons are tuned so a perfect hit is
   near a Bomb and an average one much less. Damage falls off linearly with distance.
 - Map is 1152x648 (6 px blocks). When a shot will rise above the top, the camera zooms out (down to 0.4,

@@ -196,6 +196,16 @@
       }
     }
 
+    // Distant rocket launch: a low rumble that fades away.
+    launch() {
+      this.noise({ dur: 3, vol: 0.28, from: 420, to: 120 });
+    }
+
+    // Falling-bomb whistle that slowly drops in pitch.
+    longWhistle(dur) {
+      this.tone({ freq: 1500, to: 320, dur, type: "sine", vol: 0.07 });
+    }
+
     squeak() {
       this.tone({ freq: 750, to: 1400, dur: 0.12, vol: 0.14 });
       this.tone({ freq: 1400, to: 820, dur: 0.18, vol: 0.12, delay: 0.12 });

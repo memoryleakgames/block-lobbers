@@ -293,8 +293,17 @@
       if (w.super) {
         const foe = this.players[1 - p.i];
         const x = w.kind === "duck" ? clamp(foe.x, 120, W - 120) : W / 2;
-        this.specials.push({ type: w.kind, shooter: p, foe, w, phase: "in", t: 0, x, y: -260, vy: 120, dir: foe.x > p.x ? 1 : -1 });
-        this.sound.drop();
+        const sp = { type: w.kind, shooter: p, foe, w, phase: "in", t: 0, x, y: -260, vy: 120, dir: foe.x > p.x ? 1 : -1 };
+        if (w.kind === "nuke") {
+          // Starts with a missile launch far away in the background.
+          sp.phase = "launch";
+          sp.mx = Math.random() < 0.5 ? W * 0.12 : W * 0.88;
+          sp.trail = [];
+          this.sound.launch();
+        } else {
+          this.sound.drop();
+        }
+        this.specials.push(sp);
       } else if (w.kind === "disco") {
         this.specials.push({ type: "disco", shooter: p, w, phase: "down", t: 0, x: W / 2, y: -60, spin: 0, fired: 0, next: 0 });
         this.sound.disco();
@@ -838,6 +847,11 @@
 
     // ---------- Super weapons ----------
 
+    // Height of the distant hills on screen, where the background missile launches from.
+    horizonY() {
+      return ((this.terrain.id === "mountain" ? 250 : 270) * H) / 540;
+    }
+
     // Wipes out the map (except a pillar under `keeper`, if any) and sends the blocks flying.
     wipeWorld(keeper, x, y) {
       const keepCx = keeper ? Math.floor(keeper.x / CELL) : -100;
@@ -907,9 +921,25 @@
     }
 
     // Nuke: drops in the middle and wipes out the whole world. Everybody loses.
+    // Timeline: a missile launches far away, a quiet pause, the bomb drifts down very
+    // slowly while the players say "oops.", then the big boom.
     updateNuke(s, dt) {
+      if (s.phase === "launch") {
+        s.my = this.horizonY() - 70 * s.t * s.t;
+        if (s.my > -40 && Math.random() < 0.5) s.trail.push({ x: s.mx + rand(-1.5, 1.5), y: s.my + 8, t: 0 });
+        for (const puff of s.trail) puff.t += dt;
+        if (s.t > 3.6) {
+          s.phase = "in";
+          s.t = 0;
+          s.y = -120;
+          s.vy = 70;
+          this.sound.longWhistle(4.6);
+        }
+        return;
+      }
+      for (const puff of s.trail) puff.t += dt;
       if (s.phase === "in") {
-        s.vy += 500 * dt; // slow, so everyone can enjoy it
+        s.vy += 25 * dt; // very slow, so everyone can enjoy it
         s.y += s.vy * dt;
         const ground = this.terrain.surfaceRow(Math.floor(s.x / CELL)) * CELL;
         if (s.y >= ground) {
@@ -1181,6 +1211,7 @@
         c.drawImage(this.edgeCanvas, 0, 0, CELL, H, -W, 0, W, H);
         c.drawImage(this.edgeCanvas, CELL, 0, CELL, H, W, 0, W, H);
       }
+      for (const s of this.specials) if (s.type === "nuke") this.drawLaunch(c, s);
       c.drawImage(this.terrainCanvas, 0, 0);
       this.players.forEach((pl) => this.drawPlayer(c, pl));
       for (const p of this.projs) this.drawProj(c, p);
@@ -1191,6 +1222,11 @@
       this.drawParticles(c, true);
 
       c.setTransform(1, 0, 0, 1, 0, 0);
+      const nuke = this.specials.find((s) => s.type === "nuke" && s.phase === "in");
+      if (nuke) {
+        c.fillStyle = `rgba(20,10,40,${0.35 * ease(nuke.t / 3)})`; // the sky darkens as it falls
+        c.fillRect(0, 0, W, H);
+      }
       if (this.whiteout > 0) {
         c.fillStyle = `rgba(255,252,235,${Math.min(1, this.whiteout)})`;
         c.fillRect(0, 0, W, H);
@@ -1224,6 +1260,7 @@
       }
       this.drawBeams(c);
       this.players.forEach((pl) => this.drawNameTag(c, pl));
+      this.drawOops(c);
       this.drawGrenadeTimers(c);
       this.drawTexts(c);
     }
@@ -1403,7 +1440,7 @@
         return;
       }
       if (s.type === "nuke") {
-        if (s.phase === "in") drawNuke(c, s.x, s.y - 40, 6);
+        if (s.phase === "in") drawNuke(c, s.x + Math.sin(s.t * 2.5) * 4, s.y - 40, 6);
         else this.drawMushroom(c, s.x, s.gy, s.t);
         return;
       }
@@ -1443,6 +1480,57 @@
         }
         c.globalAlpha = 1;
       }
+    }
+
+    // Tiny far-away missile rising from behind the distant hills, with a smoke trail.
+    drawLaunch(c, s) {
+      for (const puff of s.trail) {
+        const a = Math.max(0, 0.7 - puff.t * 0.15);
+        if (a <= 0) continue;
+        const r = Math.round(2 + puff.t * 2.5);
+        c.fillStyle = `rgba(235,235,240,${a})`;
+        c.fillRect(Math.round(puff.x - r / 2), Math.round(puff.y - puff.t * 4), r, r);
+      }
+      if (s.phase !== "launch" || s.my < -20) return;
+      const x = Math.round(s.mx);
+      const y = Math.round(s.my);
+      c.fillStyle = "#e5e7eb";
+      c.fillRect(x - 1, y - 5, 3, 9);
+      c.fillStyle = "#ef4444";
+      c.fillRect(x - 1, y - 7, 3, 2);
+      c.fillStyle = Math.floor(s.t * 20) % 2 ? "#fde047" : "#f97316";
+      c.fillRect(x - 1, y + 4, 3, 3 + Math.floor(Math.random() * 3));
+    }
+
+    // "oops." speech bubbles while the nuke falls (one player notices first).
+    drawOops(c) {
+      const s = this.specials.find((sp) => sp.type === "nuke" && sp.phase === "in");
+      if (!s) return;
+      [s.shooter, s.foe].forEach((pl, n) => {
+        if (s.t < 1.2 + n * 0.9) return;
+        const x = pl.x;
+        const tagTop = this.playerY(pl) - getCharacter(pl.char).top * 2 - 30;
+        const by = tagTop - 40;
+        c.font = "italic 700 16px 'Segoe UI', system-ui, sans-serif";
+        const w = c.measureText("oops.").width + 22;
+        c.fillStyle = "#ffffff";
+        c.strokeStyle = "rgba(12,18,34,0.85)";
+        c.lineWidth = 2;
+        this.roundRect(c, x - w / 2, by, w, 28, 10);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(x - 6, by + 27);
+        c.lineTo(x + 2, by + 38);
+        c.lineTo(x + 6, by + 27);
+        c.closePath();
+        c.fill();
+        c.stroke();
+        c.fillRect(x - 5, by + 25, 10, 3); // hide the outline where the tail joins
+        c.fillStyle = "#111827";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText("oops.", x, by + 14.5);
+      });
     }
 
     // Blocky mushroom cloud that rises, grows and cools from yellow to gray.
