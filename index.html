@@ -9,7 +9,7 @@
 <body>
   <main class="page">
     <div class="stage" id="stage">
-      <canvas id="game" width="960" height="540" role="img"
+      <canvas id="game" width="1152" height="648" role="img"
         aria-label="Game field: two players on blocky terrain"></canvas>
       <canvas id="overlay" aria-hidden="true"></canvas>
 
@@ -45,13 +45,21 @@
 
       <!-- Bottom: controls for the player whose turn it is -->
       <div class="hud-bottom" id="hud-bottom" hidden>
-        <div class="weapons" id="weapons"></div>
+        <button type="button" class="weapon-btn" id="weapon-btn" aria-haspopup="dialog">
+          <img class="w-icon" id="weapon-icon" alt="">
+          <span class="w-text">
+            <span class="label">Weapon <kbd>W</kbd></span>
+            <span class="w-name" id="weapon-name"></span>
+          </span>
+          <span class="w-ammo" id="weapon-ammo"></span>
+          <span class="caret" aria-hidden="true">▲</span>
+        </button>
         <div class="aim">
-          <div class="stat">
+          <div class="stat" id="angle-stat">
             <span class="label">Angle</span>
             <span class="stat-value" id="angle-val"></span>
           </div>
-          <div class="stat">
+          <div class="stat" id="power-stat">
             <span class="label">Power</span>
             <span class="power-row">
               <span class="power-bar"><span id="power-fill"></span></span>
@@ -72,7 +80,7 @@
       <div class="overlay" id="title-screen">
         <form class="panel" id="start-form">
           <h1 class="logo"><span>Block</span> Lobbers</h1>
-          <p class="tagline">Take turns lobbing rocks, bouncers and bombs.
+          <p class="tagline">Take turns lobbing rocks, bombs, fireworks and even a disco ball.
             Last one standing wins!</p>
 
           <fieldset>
@@ -100,12 +108,33 @@
             </div>
           </fieldset>
 
-          <button type="submit" class="btn-primary">Start <kbd>Enter</kbd></button>
+          <button type="submit" class="btn-primary">Next: pick characters <kbd>Enter</kbd></button>
 
           <p class="howto">
             <button type="button" class="info-btn" data-help aria-label="How to play">i</button>
             How to play
           </p>
+        </form>
+      </div>
+
+      <!-- Character select -->
+      <div class="overlay" id="char-screen" hidden>
+        <form class="panel char-panel" id="char-form">
+          <h2 class="char-title">Pick your characters</h2>
+          <div class="char-cols">
+            <fieldset class="char-col p1">
+              <legend id="char-legend-0"></legend>
+              <div class="char-grid" id="char-grid-0"></div>
+            </fieldset>
+            <fieldset class="char-col p2">
+              <legend id="char-legend-1"></legend>
+              <div class="char-grid" id="char-grid-1"></div>
+            </fieldset>
+          </div>
+          <div class="over-buttons">
+            <button type="button" class="btn-secondary" id="char-back">Back <kbd>Esc</kbd></button>
+            <button type="submit" class="btn-primary">Play! <kbd>Enter</kbd></button>
+          </div>
         </form>
       </div>
 
@@ -121,6 +150,13 @@
         </div>
       </div>
     </div>
+
+    <!-- Weapon menu -->
+    <dialog class="weapon-menu" id="weapon-menu" aria-labelledby="weapon-menu-title">
+      <h2 id="weapon-menu-title">Choose a weapon</h2>
+      <div class="wm-grid" id="wm-grid"></div>
+      <p class="wm-hint"><kbd>PgUp</kbd> / <kbd>PgDn</kbd> or <kbd>Tab</kbd> switch weapons · <kbd>W</kbd> opens this menu · <kbd>Esc</kbd> closes it</p>
+    </dialog>
 
     <!-- How to play -->
     <dialog class="help" id="help" aria-labelledby="help-title">
@@ -140,7 +176,8 @@
           <tr><th scope="row"><kbd>←</kbd> or <kbd>↓</kbd></th><td>Aim lower (smaller angle)</td></tr>
           <tr><th scope="row"><kbd>+</kbd> / <kbd>−</kbd></th><td>More / less power (number pad, or the + and − keys)</td></tr>
           <tr><th scope="row">Hold <kbd>Shift</kbd></th><td>Change angle or power in small steps</td></tr>
-          <tr><th scope="row"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or <kbd>Tab</kbd></th><td>Choose weapon</td></tr>
+          <tr><th scope="row"><kbd>PgUp</kbd> / <kbd>PgDn</kbd> or <kbd>Tab</kbd></th><td>Previous / next weapon</td></tr>
+          <tr><th scope="row"><kbd>W</kbd> or click the weapon</th><td>Open the weapon menu</td></tr>
           <tr><th scope="row"><kbd>Space</kbd></th><td>Fire!</td></tr>
           <tr><th scope="row"><kbd>M</kbd></th><td>Sound on / off</td></tr>
         </tbody>
@@ -155,6 +192,8 @@
 
   <script src="js/audio.js"></script>
   <script src="js/terrain.js"></script>
+  <script src="js/weapons.js"></script>
+  <script src="js/characters.js"></script>
   <script src="js/game.js"></script>
   <script src="js/main.js"></script>
 </body>

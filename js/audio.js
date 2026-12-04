@@ -129,6 +129,73 @@
       );
     }
 
+    pop() {
+      this.tone({ freq: 420, to: 950, dur: 0.08, vol: 0.12 });
+    }
+
+    laser() {
+      this.tone({ freq: 1800 + Math.random() * 600, to: 280, dur: 0.12, vol: 0.05 });
+    }
+
+    tickTock() {
+      this.tone({ freq: 1000, dur: 0.03, type: "triangle", vol: 0.1 });
+    }
+
+    dig() {
+      const now = performance.now();
+      if (now - (this.lastDig || 0) < 90) return;
+      this.lastDig = now;
+      this.noise({ dur: 0.1, vol: 0.18, from: 500, to: 150 });
+    }
+
+    whistle() {
+      this.tone({ freq: 600, to: 1500, dur: 0.7, type: "sine", vol: 0.05 });
+    }
+
+    crackle() {
+      for (let i = 0; i < 8; i++) {
+        this.noise({ dur: 0.05, vol: 0.12, filter: "highpass", from: 4000, to: 2500, delay: 0.1 + Math.random() * 0.6 });
+      }
+    }
+
+    drop() {
+      this.tone({ freq: 1200, to: 350, dur: 0.45, type: "sine", vol: 0.06 });
+    }
+
+    plane() {
+      if (!this.ready) return;
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      const f = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(70, t);
+      o.frequency.linearRampToValueAtTime(95, t + 1.8);
+      o.frequency.linearRampToValueAtTime(65, t + 4.5);
+      f.type = "lowpass";
+      f.frequency.value = 500;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.12, t + 0.8);
+      g.gain.setValueAtTime(0.12, t + 3.2);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 4.6);
+      o.connect(f);
+      f.connect(g);
+      g.connect(this.master);
+      o.start(t);
+      o.stop(t + 4.7);
+    }
+
+    // A short disco groove: bass on the beat and a bouncy arpeggio.
+    disco() {
+      const beat = 0.24;
+      const bass = [110, 110, 165, 147];
+      const arp = [440, 554, 659, 880, 659, 554];
+      for (let i = 0; i < 16; i++) {
+        this.tone({ freq: bass[Math.floor(i / 4) % 4], dur: 0.16, type: "triangle", vol: 0.16, delay: 1 + i * beat });
+        this.tone({ freq: arp[i % arp.length], dur: 0.1, vol: 0.05, delay: 1 + i * beat + beat / 2 });
+      }
+    }
+
     draw() {
       [523, 494, 440, 392].forEach((f, i) =>
         this.tone({ freq: f, dur: 0.16, vol: 0.1, delay: i * 0.14 })

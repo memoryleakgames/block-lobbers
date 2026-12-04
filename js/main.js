@@ -42,17 +42,79 @@
   const terrainRadio = document.querySelector(`input[name="terrain"][value="${savedTerrain}"]`);
   if (terrainRadio) terrainRadio.checked = true;
 
-  // Weapon slots in the bottom bar.
-  const weaponsEl = $("weapons");
-  const weaponEls = L.WEAPONS.map((w, i) => {
-    const el = document.createElement("div");
-    el.className = `weapon w-${w.id}`;
-    el.innerHTML =
-      `<kbd class="key">${i + 1}</kbd><span class="icon" aria-hidden="true"></span>` +
-      `<span class="wname">${w.name}</span><span class="ammo"></span>`;
-    weaponsEl.appendChild(el);
-    return el;
+  const charScreen = $("char-screen");
+  const weaponMenu = $("weapon-menu");
+  const ammoText = (n) => (n === Infinity ? "∞" : `×${n}`);
+
+  // Weapon menu: one button per weapon, with icon, name, ammo and a short description.
+  const menuItems = L.WEAPONS.map((w, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "wm-item";
+    b.innerHTML =
+      `<img src="${L.weaponIcon(w.id)}" alt="">` +
+      `<span class="wm-name">${w.name}</span><span class="wm-ammo"></span>` +
+      `<span class="wm-desc">${w.desc}</span>`;
+    b.addEventListener("click", () => {
+      game.selectWeapon(i);
+      weaponMenu.close();
+    });
+    $("wm-grid").appendChild(b);
+    return b;
   });
+
+  function openWeaponMenu() {
+    if (game.state !== "aiming") return;
+    const p = game.players[game.cur];
+    menuItems.forEach((b, i) => {
+      const left = p.ammo[i];
+      b.querySelector(".wm-ammo").textContent = ammoText(left);
+      b.disabled = left <= 0;
+      b.classList.toggle("selected", p.weapon === i);
+      b.setAttribute("aria-label", `${L.WEAPONS[i].name}, ${left === Infinity ? "unlimited" : left + " left"}`);
+    });
+    game.releaseKeys();
+    weaponMenu.showModal();
+    menuItems[p.weapon].focus();
+  }
+  weaponMenu.addEventListener("close", () => {
+    if (document.activeElement) document.activeElement.blur();
+  });
+  // Clicking the dark area around the menu closes it.
+  weaponMenu.addEventListener("click", (e) => {
+    if (e.target === weaponMenu) weaponMenu.close();
+  });
+  $("weapon-btn").addEventListener("click", openWeaponMenu);
+
+  // Character select: a grid of characters for each player.
+  let chars = store.get("lobbers.chars", ["kid", "princess"]);
+  const charRadios = [0, 1].map((pi) =>
+    L.CHARACTERS.map((ch) => {
+      const label = document.createElement("label");
+      label.className = "char-card";
+      label.innerHTML =
+        `<input type="radio" name="char-${pi}" value="${ch.id}">` +
+        `<span><img src="${L.characterPreview(ch.id, pi)}" alt="">${ch.name}</span>`;
+      $(`char-grid-${pi}`).appendChild(label);
+      return label.querySelector("input");
+    })
+  );
+
+  function showCharSelect() {
+    const names = currentNames();
+    [0, 1].forEach((pi) => {
+      $(`char-legend-${pi}`).textContent = names[pi];
+      const pick = charRadios[pi].find((r) => r.value === chars[pi]) || charRadios[pi][0];
+      pick.checked = true;
+    });
+    titleScreen.hidden = true;
+    charScreen.hidden = false;
+    charRadios[0].find((r) => r.checked).focus();
+  }
+
+  function chosenChars() {
+    return [0, 1].map((pi) => (charRadios[pi].find((r) => r.checked) || charRadios[pi][0]).value);
+  }
 
   const cards = [0, 1].map((i) => {
     const el = $(`card-${i}`);
@@ -103,12 +165,13 @@
     set($("turn-label"), "text", playing ? `${p.name}'s turn · ${p.turns + 1}` : "");
     set(hudBottom, "class:p2-turn", game.cur === 1);
 
-    L.WEAPONS.forEach((w, i) => {
-      const left = p.ammo[i];
-      set(weaponEls[i], "class:selected", p.weapon === i);
-      set(weaponEls[i], "class:empty", left <= 0);
-      set(weaponEls[i].querySelector(".ammo"), "text", left === Infinity ? "∞" : `×${left}`);
-    });
+    const w = L.WEAPONS[p.weapon];
+    set($("weapon-icon"), "src", L.weaponIcon(w.id));
+    set($("weapon-name"), "text", w.name);
+    set($("weapon-ammo"), "text", ammoText(p.ammo[p.weapon]));
+    set($("weapon-btn"), "aria-label", `Weapon: ${w.name}. Click or press W to choose another.`);
+    set($("angle-stat"), "class:dim", !!w.noAim);
+    set($("power-stat"), "class:dim", !!(w.noAim || w.fixedSpeed));
 
     set($("angle-val"), "text", `${Math.round(p.angle)}°`);
     const power = Math.round(p.power);
@@ -162,21 +225,33 @@
     return nameInputs.map((input, i) => input.value.trim() || `Player ${i + 1}`);
   }
 
+  // Title screen "Next": save names and terrain, then pick characters.
+  function toCharSelect() {
+    sound.unlock();
+    store.set("lobbers.names", nameInputs.map((input) => input.value.trim()));
+    store.set("lobbers.terrain", document.querySelector('input[name="terrain"]:checked').value);
+    showCharSelect();
+  }
+
   function startGame() {
     sound.unlock();
     const terrain = document.querySelector('input[name="terrain"]:checked').value;
-    store.set("lobbers.names", nameInputs.map((input) => input.value.trim()));
-    store.set("lobbers.terrain", terrain);
+    if (!charScreen.hidden) {
+      chars = chosenChars();
+      store.set("lobbers.chars", chars);
+    }
     titleScreen.hidden = true;
+    charScreen.hidden = true;
     overScreen.hidden = true;
     hudTop.hidden = false;
     hudBottom.hidden = false;
     if (document.activeElement) document.activeElement.blur();
-    game.newGame(currentNames(), terrain);
+    game.newGame(currentNames(), terrain, chars);
   }
 
   function showTitle() {
     overScreen.hidden = true;
+    charScreen.hidden = true;
     hudTop.hidden = true;
     hudBottom.hidden = true;
     titleScreen.hidden = false;
@@ -197,7 +272,16 @@
 
   $("start-form").addEventListener("submit", (e) => {
     e.preventDefault();
+    toCharSelect();
+  });
+  $("char-form").addEventListener("submit", (e) => {
+    e.preventDefault();
     startGame();
+  });
+  $("char-back").addEventListener("click", () => {
+    charScreen.hidden = true;
+    titleScreen.hidden = false;
+    nameInputs[0].focus();
   });
   $("again-btn").addEventListener("click", startGame);
   $("names-btn").addEventListener("click", showTitle);
@@ -231,6 +315,10 @@
 
   window.addEventListener("keydown", (e) => {
     if (help.open) return; // the dialog handles its own keys (Esc closes it)
+    if (weaponMenu.open) {
+      if (e.key === "w" || e.key === "W") weaponMenu.close();
+      return;
+    }
     const typing = e.target instanceof HTMLInputElement && e.target.type !== "radio";
     if (!typing && (e.key === "m" || e.key === "M")) {
       toggleMute();
@@ -239,7 +327,17 @@
     if (!titleScreen.hidden) {
       if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
+        toCharSelect();
+      }
+      return;
+    }
+    if (!charScreen.hidden) {
+      if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault();
         startGame();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        $("char-back").click();
       }
       return;
     }
@@ -251,6 +349,11 @@
         e.preventDefault();
         showTitle();
       }
+      return;
+    }
+    if ((e.key === "w" || e.key === "W") && game.state === "aiming") {
+      e.preventDefault();
+      openWeaponMenu();
       return;
     }
     if (game.keyDown(e)) e.preventDefault();

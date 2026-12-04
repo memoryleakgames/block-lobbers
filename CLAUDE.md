@@ -15,31 +15,45 @@ First test of a claude code project in github
 
 ## Project layout
 The site is "Block Lobbers", a turn-based two-player artillery game (kids lob
-rocks, bouncers and bombs at each other across destructible blocky terrain).
-- `index.html` - page markup: canvas, HUD, start and end screens
+rocks, bombs, fireworks and more at each other across destructible blocky terrain).
+- `index.html` - page markup: canvas, HUD, start, character select and end screens, weapon menu and help dialogs
 - `css/styles.css` - all styling (sizes use `cqw` so the UI scales with the game)
 - `js/audio.js` - retro sound effects synthesized with the Web Audio API (no audio files)
-- `js/terrain.js` - block grid, terrain generators (hills, mountain, canyon, islands), cratering, drawing
-- `js/game.js` - game rules, physics, damage, effects and canvas rendering; tuning constants
-  (`WEAPONS`, `MAX_LIFE`, `GRAVITY`, `MAX_SPEED`) are at the top
-- `js/main.js` - DOM wiring: start screen, HUD updates, keyboard, end screen
+- `js/terrain.js` - map size (`W`, `H`, `CELL`), block grid, terrain generators (hills, mountain, canyon,
+  islands, designed on a 160x90 grid and scaled), cratering, drawing
+- `js/weapons.js` - `WEAPONS` list (ammo, kind, blast: crater / radius / damage / size, description),
+  projectile sprites, menu icons
+- `js/characters.js` - playable characters (pixel drawings tinted with the team color), previews
+- `js/game.js` - game rules, physics, weapon behaviors, specials (air-drop plane, disco ball), damage,
+  effects, camera zoom and canvas rendering; tuning constants (`MAX_LIFE`, `GRAVITY`, `MAX_SPEED`, `MIN_ZOOM`) at the top
+- `js/main.js` - DOM wiring: start screen, character select, HUD, weapon menu, keyboard, end screen
 - `sample-data/` - fake/demo data only (see Data rules)
 
 Scripts are classic (non-module) scripts sharing a `window.Lobbers` namespace, so
-the game still works when `index.html` is opened directly from disk.
+the game still works when `index.html` is opened directly from disk. Load order:
+audio, terrain, weapons, characters, game, main.
 
 ## Game design decisions (agreed with owner)
 - 2 players on one keyboard; 100 life each; play continues until someone runs out of life (no turn limit).
+- Flow: start screen (names, terrain) -> character select (9 characters, 2 female: Princess, Super Hero)
+  -> game -> end screen (rematch keeps characters).
 - →/↑ raise angle, ←/↓ lower angle (angle is measured toward the opponent), numpad +/− (or main-keyboard +/−)
-  for power, Shift = fine steps, 1/2/3 or Tab weapon, Space fire, M mute. Instructions live in an info (i) dialog.
+  for power, Shift = fine steps, PgUp/PgDn or (Shift+)Tab cycle weapons (skipping empty ones), W or clicking the
+  weapon button opens the weapon menu, Space fire, M mute. Instructions live in an info (i) dialog.
   No turn timer, no wind.
-- Rock ∞ (20 dmg), Bouncer ×10 (25 dmg, bounces once), Bomb ×5 (35 dmg). Damage falls off linearly with distance.
-- Aim line follows the exact predicted flight (`predictPath`, same physics as the real shot) up to first
+- Weapons (ammo, max damage): Rock ∞ 20, Bouncer ×10 25, Bomb ×5 35, Triple Shot ×6 3×12, Cluster Bomb ×4 12+4×10,
+  Sky Rain ×4 5×9, Roller ×5 28, Digger ×5 28, Timer Grenade ×5 30, Arrow ×6 22 (straight line),
+  Big Boulder ×3 18 (huge crater), Firework ×1 30 (homes in after its peak), Air Drop ×2 3×18 (plane bombs the flare),
+  Disco Ball ×1 22 lasers × 4 (no aiming, shooter immune). Multi-blast weapons are tuned so a perfect hit is
+  near a Bomb and an average one much less. Damage falls off linearly with distance.
+- Map is 1152x648 (6 px blocks). When a shot will rise above the top, the camera zooms out (down to 0.4,
+  anchored at the bottom center) and eases back in.
+- Aim line follows the exact predicted flight (`predictPath`, same `flyStep` physics as the real shot) up to first
   contact. Aim assist level 0-3 (set in the info dialog, saved in localStorage, changeable mid-game):
   0 = short piece whose length grows with power, 1/2/3 = 30%/60%/90% of the flight. No arrowhead.
-- Pixel art (terrain, characters at 2x scale, effects) is drawn on the 960x540 `#game` canvas; name tags,
-  aim arrow, last-shot path and damage numbers are drawn crisp on the full-resolution `#overlay` canvas.
-- Player names are typed on the start screen and stored in the browser's localStorage only;
+- Pixel art (terrain, characters at 2x scale, effects) is drawn on the `#game` canvas; name tags,
+  aim line, last-shot path, lasers and damage numbers are drawn crisp on the full-resolution `#overlay` canvas.
+- Player names and character picks are stored in the browser's localStorage only;
   never hard-code real names in the repo.
 
 ## Git workflow
