@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<!--
+  Source for Block Lobbers' link-preview image (social/card.png, 1200x630), used by og:image and twitter:image.
+  Same layout family as the studio card in the site repo (brand/social/card.html).
+  To regenerate on Windows, from the repo folder in PowerShell:
+    $out="$PWD\social\card.png"; $url="file:///$($PWD -replace '\\','/')/social/card.html"
+    Start-Process -Wait "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" -ArgumentList `
+      "--headless=new","--disable-gpu","--hide-scrollbars","--user-data-dir=`"$env:TEMP\mlg-edge-profile`"",
+      "--virtual-time-budget=6000","--window-size=1200,630","--screenshot=`"$out`"","`"$url`""
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Block Lobbers social card</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=block" rel="stylesheet">
+<style>
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+  body { background: #4C5966; font-family: Rubik, system-ui, sans-serif; color: #FAF7F0; position: relative; }
+  .band { position: absolute; left: 0; right: 0; bottom: 0; height: 72px; background: #2C343D; border-top: 3px solid #000; }
+  .text { position: absolute; left: 64px; top: 70px; width: 440px; }
+  h1 { margin: 0; font-weight: 800; font-size: 78px; line-height: 0.98; letter-spacing: -1px; }
+  h1 .blue { color: #3DA5F4; }
+  h1 .orange { color: #FF9A3D; }
+  p { margin: 24px 0 0; font-weight: 500; font-size: 30px; line-height: 1.22; color: #EFE7D3; }
+  .tag {
+    display: inline-block; margin-top: 34px; padding: 13px 20px;
+    background: #FFC845; color: #000; font-weight: 700; font-size: 26px;
+    border: 3px solid #000; box-shadow: 5px 5px 0 #000;
+  }
+  .shot {
+    position: absolute; right: 56px; top: 84px; width: 608px; height: 342px;
+    border: 3px solid #000; box-shadow: 8px 8px 0 #000;
+    background: url(gameplay.jpg) center / cover no-repeat;
+  }
+  .studio { position: absolute; left: 64px; bottom: 18px; display: flex; align-items: center; gap: 12px;
+    font-weight: 700; font-size: 25px; color: #EFE7D3; }
+  .studio img { width: 32px; height: 32px; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+  <div class="band"></div>
+  <div class="text">
+    <h1><span class="blue">Block</span><br><span class="orange">Lobbers</span></h1>
+    <p>Two players take turns lobbing rocks, bombs and a disco ball. Last one standing wins.</p>
+    <div class="tag">Free in your browser</div>
+  </div>
+  <div class="shot" role="img" aria-label="Block Lobbers gameplay"></div>
+  <div class="studio"><img src="https://memoryleakgames.com/brand/icons/icon-32.png" alt="">memoryleakgames.com/block-lobbers</div>
+</body>
+</html>

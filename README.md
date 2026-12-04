@@ -1,7 +1,6 @@
-# claude-test-1
-First test of a claude code project in github
+# Block Lobbers
+A [MemoryLeak Games](https://memoryleakgames.com/) title. **Play it at https://memoryleakgames.com/block-lobbers/**
 
-## Block Lobbers
 A turn-based two-player artillery game for kids. Each player picks a silly character,
 stands on one side of a blocky landscape and takes turns lobbing things at the other.
 The ground breaks apart where shots land.
