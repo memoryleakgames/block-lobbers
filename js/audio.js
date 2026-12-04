@@ -202,9 +202,9 @@
     }
 
     nuke() {
-      this.noise({ dur: 2.4, vol: 0.75, from: 2600, to: 40 });
-      this.tone({ freq: 95, to: 24, dur: 2, type: "sine", vol: 0.6 });
-      this.noise({ dur: 1.6, vol: 0.35, from: 500, to: 60, delay: 0.5 });
+      this.noise({ dur: 3.5, vol: 0.75, from: 2600, to: 40 });
+      this.tone({ freq: 95, to: 24, dur: 3, type: "sine", vol: 0.6 });
+      this.noise({ dur: 3, vol: 0.35, from: 500, to: 50, delay: 0.6 });
     }
 
     draw() {

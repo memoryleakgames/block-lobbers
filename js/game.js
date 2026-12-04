@@ -293,7 +293,7 @@
       if (w.super) {
         const foe = this.players[1 - p.i];
         const x = w.kind === "duck" ? clamp(foe.x, 120, W - 120) : W / 2;
-        this.specials.push({ type: w.kind, shooter: p, foe, w, phase: "in", t: 0, x, y: -260, vy: 300, dir: foe.x > p.x ? 1 : -1 });
+        this.specials.push({ type: w.kind, shooter: p, foe, w, phase: "in", t: 0, x, y: -260, vy: 120, dir: foe.x > p.x ? 1 : -1 });
         this.sound.drop();
       } else if (w.kind === "disco") {
         this.specials.push({ type: "disco", shooter: p, w, phase: "down", t: 0, x: W / 2, y: -60, spin: 0, fired: 0, next: 0 });
@@ -863,7 +863,7 @@
       const foe = s.foe;
       const floorY = (GH - FLOOR_ROWS) * CELL;
       if (s.phase === "in") {
-        s.vy += 2400 * dt;
+        s.vy += 900 * dt; // slow, so everyone can enjoy it
         s.y += s.vy * dt;
         if (!s.hit && s.y >= foe.y - BODY_H) {
           s.hit = true;
@@ -873,7 +873,7 @@
           foe.squash = true;
           foe.y = floorY;
           this.damage(foe, foe.life, "");
-          this.texts.push({ x: clamp(foe.x, 280, W - 280), y: H * 0.32, text: "SQUASHED!", color: "#fde047", t: 0, huge: true, life: 2.2 });
+          this.texts.push({ x: clamp(foe.x, 280, W - 280), y: H * 0.32, text: "SQUASHED!", color: "#fde047", t: 0, huge: true, life: 3.5 });
           this.ending = {
             title: `${s.shooter.name} wins!`,
             detail: `${foe.name} got squashed by a giant rubber duck!`,
@@ -888,17 +888,20 @@
           this.dust(s.x + 80, floorY, 12);
         }
       } else if (s.phase === "sit") {
-        if (!s.squeaked && s.t > 0.9) {
-          s.squeaked = true;
-          this.sound.squeak();
-          this.texts.push({ x: s.x, y: floorY - 230, text: "Squeak!", color: "#ffffff", t: 0, big: true });
+        // Squeak twice while sitting there, looking pleased with itself.
+        for (const at of [1, 2.4]) {
+          if (s.t > at && (s.squeaks || 0) < (at === 1 ? 1 : 2)) {
+            s.squeaks = (s.squeaks || 0) + 1;
+            this.sound.squeak();
+            this.texts.push({ x: s.x, y: floorY - 230, text: "Squeak!", color: "#ffffff", t: 0, big: true, life: 1.8 });
+          }
         }
-        if (s.t > 1.8) {
+        if (s.t > 3.6) {
           s.phase = "out";
           s.t = 0;
         }
       } else {
-        s.x += s.dir * 260 * dt; // waddle off the far edge
+        s.x += s.dir * 140 * dt; // waddle off the far edge
         if (s.x < -300 || s.x > W + 300) s.done = true;
       }
     }
@@ -906,7 +909,7 @@
     // Nuke: drops in the middle and wipes out the whole world. Everybody loses.
     updateNuke(s, dt) {
       if (s.phase === "in") {
-        s.vy += 1400 * dt;
+        s.vy += 500 * dt; // slow, so everyone can enjoy it
         s.y += s.vy * dt;
         const ground = this.terrain.surfaceRow(Math.floor(s.x / CELL)) * CELL;
         if (s.y >= ground) {
@@ -914,17 +917,17 @@
           s.t = 0;
           s.gy = (GH - FLOOR_ROWS) * CELL;
           this.wipeWorld(null, s.x, ground);
-          this.whiteout = 1.4;
+          this.whiteout = 2.2;
           this.sound.nuke();
           for (const pl of this.players) {
             const d = pl.x < s.x ? -1 : 1;
-            pl.blown = { vx: d * rand(150, 250), vy: -rand(1100, 1300), spin: 0 };
+            pl.blown = { vx: d * rand(80, 130), vy: -rand(450, 520), spin: 0 };
             this.damage(pl, pl.life, "");
           }
-          this.texts.push({ x: W / 2, y: H * 0.3, text: "KA-BOOOOM!", color: "#fde047", t: 0, huge: true, life: 2.4 });
+          this.texts.push({ x: W / 2, y: H * 0.3, text: "KA-BOOOOM!", color: "#fde047", t: 0, huge: true, life: 4 });
           this.ending = { title: "Everybody loses!", detail: "The nuke blew up the whole world. Nobody wins!" };
         }
-      } else if (s.t > 3.4) {
+      } else if (s.t > 7) {
         s.done = true;
       }
     }
@@ -971,10 +974,10 @@
         if (pl.winT > 0) pl.winT += dt;
         if (pl.blown) {
           // Launched off the map by a super weapon.
-          pl.blown.vy += GRAVITY * 0.3 * dt;
+          pl.blown.vy += GRAVITY * 0.1 * dt;
           pl.x += pl.blown.vx * dt;
           pl.y += pl.blown.vy * dt;
-          pl.blown.spin += dt * 12;
+          pl.blown.spin += dt * 6;
           continue;
         }
         if (pl.squash) continue;
@@ -1445,15 +1448,15 @@
     // Blocky mushroom cloud that rises, grows and cools from yellow to gray.
     drawMushroom(c, x, gy, t) {
       const B = 16;
-      const k = ease(Math.min(1, t / 2));
-      const hot = Math.max(0, 1 - t / 1.6);
+      const k = ease(Math.min(1, t / 4));
+      const hot = Math.max(0, 1 - t / 3.2);
       const palette = ["#6b7280", "#9ca3af", "#ef4444", "#f97316", "#fde047", "#fff7cc"];
       const block = (bx, by) => {
         const n = Math.abs(Math.sin(bx * 12.9898 + by * 78.233) * 43758.5453) % 1;
         c.fillStyle = palette[clamp(Math.floor(hot * 4 + n * 1.8), 0, 5)];
         c.fillRect(Math.round(x + bx), Math.round(by), B, B);
       };
-      c.globalAlpha = t > 2.6 ? Math.max(0, 1 - (t - 2.6) / 0.8) : 1;
+      c.globalAlpha = t > 5.4 ? Math.max(0, 1 - (t - 5.4) / 1.6) : 1;
       const capY = gy - 160 - 300 * k;
       const rx = 70 + 170 * k;
       const ry = rx * 0.55;
