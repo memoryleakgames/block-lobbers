@@ -24,6 +24,11 @@
     },
   };
 
+  // Touch screens (phones, tablets) get on-screen controls instead of keyboard hints.
+  const coarse = window.matchMedia("(pointer: coarse)");
+  document.body.classList.toggle("touch", coarse.matches);
+  window.addEventListener("touchstart", () => document.body.classList.add("touch"), { once: true, passive: true });
+
   const sound = new L.Sound();
   sound.setMuted(store.get("lobbers.muted", false));
 
@@ -112,6 +117,7 @@
   showLevel();
 
   const charScreen = $("char-screen");
+  const touchControls = $("touch-controls");
   const weaponMenu = $("weapon-menu");
   const ammoText = (n) => (n === Infinity ? "∞" : `×${n}`);
 
@@ -233,6 +239,7 @@
     set($("terrain-name"), "text", game.theme.name);
     set($("turn-label"), "text", playing ? `${p.name}'s turn · ${p.turns + 1}` : "");
     set(hudBottom, "class:p2-turn", game.cur === 1);
+    set(touchControls, "class:waiting", game.state !== "aiming");
 
     const w = L.WEAPONS[p.weapon];
     set($("weapon-icon"), "src", L.weaponIcon(w.id));
@@ -317,6 +324,7 @@
     overScreen.hidden = true;
     hudTop.hidden = false;
     hudBottom.hidden = false;
+    touchControls.hidden = false;
     if (document.activeElement) document.activeElement.blur();
     game.newGame(currentNames(), terrain, chars);
   }
@@ -326,6 +334,7 @@
     charScreen.hidden = true;
     hudTop.hidden = true;
     hudBottom.hidden = true;
+    touchControls.hidden = true;
     titleScreen.hidden = false;
     game.state = "title";
     game.players = [];
@@ -336,11 +345,17 @@
     sound.unlock();
     sound.setMuted(!sound.muted);
     store.set("lobbers.muted", sound.muted);
-    muteBtn.setAttribute("aria-pressed", String(sound.muted));
-    muteBtn.firstChild.textContent = sound.muted ? "Sound off " : "Sound on ";
+    showMute();
   }
-  muteBtn.setAttribute("aria-pressed", String(sound.muted));
-  muteBtn.firstChild.textContent = sound.muted ? "Sound off " : "Sound on ";
+  // On touch screens the sound button is just a speaker icon, to save space.
+  function showMute() {
+    const touch = document.body.classList.contains("touch");
+    muteBtn.setAttribute("aria-pressed", String(sound.muted));
+    muteBtn.setAttribute("aria-label", sound.muted ? "Sound off" : "Sound on");
+    muteBtn.firstChild.textContent = touch ? (sound.muted ? "🔇 " : "🔊 ") : sound.muted ? "Sound off " : "Sound on ";
+  }
+  showMute();
+  window.addEventListener("touchstart", showMute, { once: true, passive: true });
 
   $("start-form").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -383,6 +398,82 @@
   help.addEventListener("close", () => {
     // Don't leave the info button focused, or Space would reopen it.
     if (titleScreen.hidden && document.activeElement) document.activeElement.blur();
+  });
+
+  // ---------- Touch and mouse controls ----------
+
+  // On-screen aim buttons: hold to keep adjusting, like holding a key.
+  document.querySelectorAll("[data-hold]").forEach((btn) => {
+    const action = btn.dataset.hold;
+    const release = () => {
+      game.holdButton(action, false);
+      btn.classList.remove("held");
+    };
+    btn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      sound.unlock();
+      btn.setPointerCapture(e.pointerId);
+      btn.classList.add("held");
+      game.holdButton(action, true);
+    });
+    btn.addEventListener("pointerup", release);
+    btn.addEventListener("pointercancel", release);
+    btn.addEventListener("lostpointercapture", release);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+  });
+  $("fire-btn").addEventListener("click", (e) => {
+    sound.unlock();
+    game.tryFire();
+    e.currentTarget.blur();
+  });
+
+  // Drag on the game to aim, like pulling back a slingshot (works with a mouse too).
+  const canvas = $("game");
+  let dragId = null;
+  function toGame(e) {
+    const r = canvas.getBoundingClientRect();
+    return [((e.clientX - r.left) * L.W) / r.width, ((e.clientY - r.top) * L.H) / r.height];
+  }
+  canvas.addEventListener("pointerdown", (e) => {
+    if (game.state !== "aiming" || dragId !== null) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.preventDefault();
+    sound.unlock();
+    dragId = e.pointerId;
+    canvas.setPointerCapture(dragId);
+    const [x, y] = toGame(e);
+    game.drag = { x0: x, y0: y, x1: x, y1: y };
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== dragId || !game.drag) return;
+    const [x, y] = toGame(e);
+    game.drag.x1 = x;
+    game.drag.y1 = y;
+    game.aimByDrag(game.drag.x0 - x, game.drag.y0 - y);
+  });
+  const endDrag = (e) => {
+    if (e.pointerId !== dragId) return;
+    dragId = null;
+    game.drag = null;
+  };
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+
+  // Full screen (not every phone allows it: iPhones don't, so the button stays hidden there).
+  const fsEnabled = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  document.querySelectorAll("[data-fullscreen]").forEach((btn) => {
+    btn.hidden = !fsEnabled;
+    btn.addEventListener("click", () => {
+      const el = document.documentElement;
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      } else {
+        Promise.resolve((el.requestFullscreen || el.webkitRequestFullscreen).call(el))
+          .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape"))
+          .catch(() => {}); // orientation lock is optional
+      }
+      btn.blur();
+    });
   });
 
   window.addEventListener("keydown", (e) => {

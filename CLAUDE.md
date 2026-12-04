@@ -27,7 +27,9 @@ rocks, bombs, fireworks and more at each other across destructible blocky terrai
   lines (`say`, with `DEFAULT_LINES` as fallback), previews
 - `js/game.js` - game rules, physics, weapon behaviors, specials (air-drop plane, disco ball), damage,
   effects, camera zoom and canvas rendering; tuning constants (`MAX_LIFE`, `GRAVITY`, `MAX_SPEED`, `MIN_ZOOM`) at the top
-- `js/main.js` - DOM wiring: start screen, character select, HUD, weapon menu, keyboard, end screen
+- `js/main.js` - DOM wiring: start screen, character select, HUD, weapon/level menus, keyboard, touch and
+  mouse controls, fullscreen, end screen
+- `manifest.webmanifest`, `icons/` - lets phones add the game to the home screen (opens full screen, landscape)
 - `sample-data/` - fake/demo data only (see Data rules)
 
 Scripts are classic (non-module) scripts sharing a `window.Lobbers` namespace, so
@@ -42,6 +44,11 @@ audio, terrain, weapons, characters, game, main.
   for power, Shift = fine steps, PgUp/PgDn or (Shift+)Tab cycle weapons (skipping empty ones), W or clicking the
   weapon button opens the weapon menu, Space fire, M mute. Instructions live in an info (i) dialog.
   No turn timer, no wind.
+- Phones/tablets (detected with `(pointer: coarse)` or a first touch, which adds `body.touch`): drag on the game to
+  aim like a slingshot (pull back; direction = angle, length = power; also works with a mouse), on-screen ▲▼ angle
+  and +/− power buttons (hold to repeat), a big FIRE button, a fullscreen button where supported (not on iPhone),
+  a "turn your phone sideways" message in portrait, keyboard hints hidden, compact bottom bar, ✕ on menus.
+  Two players share one phone (pass and play).
 - Weapons (ammo, max damage): Rock ∞ 20, Bouncer ×10 25, Bomb ×5 35, Triple Shot ×6 3×12, Cluster Bomb ×4 12+4×10,
   Sky Rain ×4 5×9, Roller ×5 28, Digger ×5 28, Timer Grenade ×5 30, Arrow ×6 22 (straight line),
   Big Boulder ×3 18 (huge crater), Firework ×1 30 (homes in after its peak), Air Drop ×2 3×18 (plane bombs the flare),
@@ -56,6 +63,7 @@ audio, terrain, weapons, characters, game, main.
   Caves and moon draw a dark back wall where ground was dug out.
 - Speech bubbles: characters react when hurt, when a shot misses them (taunt), when they fall, hit themselves
   or win; during the nuke both say "oops.".
+- Terrain redraws only the area around a crater (`markDirty`), which keeps phones smooth.
 - Map is 1152x648 (6 px blocks). When a shot will rise above the top, the camera zooms out (down to 0.4,
   anchored at the bottom center) and eases back in.
 - Aim line follows the exact predicted flight (`predictPath`, same `flyStep` physics as the real shot) up to first
