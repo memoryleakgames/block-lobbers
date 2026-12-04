@@ -1051,3 +1051,257 @@ button:focus-visible {
   border-color: var(--accent);
   background: rgba(250, 204, 21, 0.16);
 }
+
+/* ---------- Phones and tablets ---------- */
+
+/* dvh = the visible screen height on phones (ignores the address bar). Older
+   browsers skip this rule and keep the vh size above. */
+.stage {
+  width: min(100%, calc((100dvh - 24px) * 16 / 9));
+}
+
+/* Dragging on the game aims; don't scroll, zoom or select instead. */
+#game {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body.touch .page {
+  padding: 0;
+}
+
+body.touch .stage {
+  width: min(100vw, calc(100vh * 16 / 9));
+  width: min(100vw, calc(100dvh * 16 / 9));
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Keyboard hints mean nothing on a touch screen. */
+body.touch kbd {
+  display: none;
+}
+
+.touch-help,
+body.touch .key-help {
+  display: none;
+}
+
+body.touch .touch-help {
+  display: table;
+}
+
+.fs-btn {
+  width: 1.9em;
+  height: 1.9em;
+  padding: 0;
+  border-radius: 0.4em;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+  font: 700 1em/1 var(--sans);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.touch-controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+body:not(.touch) .touch-controls {
+  display: none;
+}
+
+.touch-controls.waiting .tc-group {
+  opacity: 0.35;
+}
+
+.tc-group {
+  position: absolute;
+  bottom: 3%;
+  display: grid;
+  gap: 0.8cqw;
+  justify-items: center;
+  align-items: center;
+  pointer-events: auto;
+  transition: opacity 0.2s;
+}
+
+.tc-left {
+  left: 1.5%;
+}
+
+/* FIRE sits on the inside, the +/− buttons along the edge. */
+.tc-right {
+  right: 1.5%;
+  grid-template-areas: "fire label" "fire up" "fire down";
+  column-gap: 1.6cqw;
+}
+
+.tc-right .tc-label { grid-area: label; }
+.tc-right [data-hold="powerUp"] { grid-area: up; }
+.tc-right [data-hold="powerDown"] { grid-area: down; }
+.tc-right .tc-fire { grid-area: fire; }
+
+.tc-label {
+  font-size: 0.75em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+.tc-btn,
+.tc-fire {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+
+.tc-btn {
+  width: 6.5cqw;
+  height: 6.5cqw;
+  border-radius: 1.2cqw;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  background: var(--panel);
+  color: #fff;
+  font: 900 2.8cqw/1 var(--sans);
+}
+
+.tc-btn.held {
+  background: rgba(250, 204, 21, 0.4);
+  border-color: var(--accent);
+}
+
+.tc-fire {
+  width: 11cqw;
+  height: 11cqw;
+  border-radius: 50%;
+  border: 0.4cqw solid #fecaca;
+  background: radial-gradient(circle at 35% 30%, #fb7185, #dc2626 70%);
+  color: #fff;
+  font: 900 2.4cqw/1 var(--mono);
+  letter-spacing: 0.05em;
+  box-shadow: 0 0.5cqw 0 #7f1d1d, 0 0.8cqw 1.6cqw rgba(0, 0, 0, 0.4);
+}
+
+.tc-fire:active {
+  transform: translateY(0.3cqw);
+  box-shadow: 0 0.2cqw 0 #7f1d1d;
+}
+
+/* Short screens (phones on their side): tighter menus. */
+@media (max-height: 520px) {
+  .weapon-menu,
+  .help {
+    padding: 10px 14px;
+    font-size: 12px;
+  }
+
+  .weapon-menu h2,
+  .help h2 {
+    font-size: 17px;
+    margin-bottom: 8px;
+  }
+
+  .wm-desc {
+    display: none;
+  }
+
+  .wm-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 6px;
+  }
+
+  .lv-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+
+  .lv-item .lv-desc {
+    display: none;
+  }
+}
+
+.rotate-hint {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  place-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  font: 700 22px/1.3 var(--sans);
+  background: radial-gradient(ellipse at top, #1e293b, #0b1220 70%);
+}
+
+.rotate-icon {
+  font-size: 56px;
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  .rotate-hint {
+    display: grid;
+  }
+
+  .page {
+    visibility: hidden;
+  }
+}
+
+/* Touch screens: a more compact bottom bar so it fits between the on-screen buttons. */
+body.touch .hud-bottom {
+  gap: 0.5em;
+  padding: 0.35em 0.5em;
+}
+
+body.touch .weapon-btn {
+  min-width: 9.5em;
+}
+
+body.touch .power-bar {
+  width: 3.5em;
+}
+
+body.touch .stat-value {
+  min-width: 2.6em;
+}
+
+body.touch .wm-hint {
+  display: none;
+}
+
+.dlg-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+  font: 700 18px/1 var(--sans);
+  cursor: pointer;
+}
+
+.dlg-close:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.weapon-menu {
+  position: fixed;
+}
+
+.overlay {
+  overflow: auto;
+}

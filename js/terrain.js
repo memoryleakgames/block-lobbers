@@ -414,12 +414,19 @@
       }
     }
 
-    // Draws every block with simple shading so the terrain reads as 3D-ish blocks.
-    render(ctx) {
+    // Draws the blocks with simple shading so the terrain reads as 3D-ish blocks.
+    // area = { x0, y0, x1, y1 } in block units redraws just that part (much faster on
+    // phones); leave it out to redraw everything.
+    render(ctx, area) {
       const g = this.grid;
-      ctx.clearRect(0, 0, W, H);
-      for (let y = 0; y < GH; y++) {
-        for (let x = 0; x < GW; x++) {
+      const x0 = area ? Math.max(0, area.x0) : 0;
+      const y0 = area ? Math.max(0, area.y0) : 0;
+      const x1 = area ? Math.min(GW - 1, area.x1) : GW - 1;
+      const y1 = area ? Math.min(GH - 1, area.y1) : GH - 1;
+      ctx.clearRect(x0 * CELL, y0 * CELL, (x1 - x0 + 1) * CELL, (y1 - y0 + 1) * CELL);
+      // One extra row below: its grass tufts reach up into the cleared area.
+      for (let y = y0; y <= Math.min(GH - 1, y1 + 1); y++) {
+        for (let x = x0; x <= x1; x++) {
           const i = y * GW + x;
           const t = g[i];
           if (!t) {

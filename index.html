@@ -2,7 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
+  <!-- Lets phones add the game to the home screen and open it full screen like an app. -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="icon" href="icons/icon-192.png">
   <title>Block Lobbers</title>
   <link rel="stylesheet" href="css/styles.css">
 </head>
@@ -69,6 +77,22 @@
         </div>
         <button type="button" class="mute-btn" id="mute-btn" aria-pressed="false">Sound on <kbd>M</kbd></button>
         <button type="button" class="info-btn" data-help aria-label="How to play">i</button>
+        <button type="button" class="fs-btn" data-fullscreen aria-label="Full screen" hidden>⛶</button>
+      </div>
+
+      <!-- On-screen controls for phones and tablets (shown on touch screens only) -->
+      <div class="touch-controls" id="touch-controls" hidden>
+        <div class="tc-group tc-left" role="group" aria-label="Angle">
+          <span class="tc-label">Angle</span>
+          <button type="button" class="tc-btn" data-hold="angleUp" aria-label="Aim higher">▲</button>
+          <button type="button" class="tc-btn" data-hold="angleDown" aria-label="Aim lower">▼</button>
+        </div>
+        <div class="tc-group tc-right" role="group" aria-label="Power and fire">
+          <span class="tc-label">Power</span>
+          <button type="button" class="tc-btn" data-hold="powerUp" aria-label="More power">+</button>
+          <button type="button" class="tc-btn" data-hold="powerDown" aria-label="Less power">−</button>
+          <button type="button" class="tc-fire" id="fire-btn">FIRE</button>
+        </div>
       </div>
 
       <div class="banner" id="banner" aria-hidden="true">
@@ -114,6 +138,7 @@
           <p class="howto">
             <button type="button" class="info-btn" data-help aria-label="How to play">i</button>
             How to play
+            <button type="button" class="fs-btn" data-fullscreen aria-label="Full screen" hidden>⛶</button>
           </p>
         </form>
       </div>
@@ -154,6 +179,7 @@
 
     <!-- Weapon menu -->
     <dialog class="weapon-menu" id="weapon-menu" aria-labelledby="weapon-menu-title">
+      <form method="dialog"><button class="dlg-close" aria-label="Close">✕</button></form>
       <h2 id="weapon-menu-title">Choose a weapon</h2>
       <div class="wm-grid" id="wm-grid"></div>
       <p class="wm-hint"><kbd>PgUp</kbd> / <kbd>PgDn</kbd> or <kbd>Tab</kbd> switch weapons · <kbd>W</kbd> opens this menu · <kbd>Esc</kbd> closes it</p>
@@ -161,6 +187,7 @@
 
     <!-- Level menu -->
     <dialog class="weapon-menu level-menu" id="level-menu" aria-labelledby="level-menu-title">
+      <form method="dialog"><button class="dlg-close" aria-label="Close">✕</button></form>
       <h2 id="level-menu-title">Choose a level</h2>
       <div class="lv-grid" id="lv-grid"></div>
       <p class="wm-hint"><kbd>Esc</kbd> closes it</p>
@@ -178,7 +205,17 @@
           <label class="chip"><input type="radio" name="assist" value="3"><span>3 · 90%</span></label>
         </div>
       </div>
-      <table class="keys">
+      <table class="keys touch-help">
+        <tbody>
+          <tr><th scope="row">Drag on the game</th><td>Aim! Pull back like a slingshot: the direction is the angle, the distance is the power</td></tr>
+          <tr><th scope="row">▲ ▼</th><td>Aim higher / lower in small steps</td></tr>
+          <tr><th scope="row">+ −</th><td>More / less power in small steps</td></tr>
+          <tr><th scope="row">FIRE</th><td>Fire!</td></tr>
+          <tr><th scope="row">Weapon button</th><td>Choose a weapon</td></tr>
+          <tr><th scope="row">⛶</th><td>Full screen</td></tr>
+        </tbody>
+      </table>
+      <table class="keys key-help">
         <tbody>
           <tr><th scope="row"><kbd>→</kbd> or <kbd>↑</kbd></th><td>Aim higher (bigger angle)</td></tr>
           <tr><th scope="row"><kbd>←</kbd> or <kbd>↓</kbd></th><td>Aim lower (smaller angle)</td></tr>
@@ -187,6 +224,7 @@
           <tr><th scope="row"><kbd>PgUp</kbd> / <kbd>PgDn</kbd> or <kbd>Tab</kbd></th><td>Previous / next weapon</td></tr>
           <tr><th scope="row"><kbd>W</kbd> or click the weapon</th><td>Open the weapon menu</td></tr>
           <tr><th scope="row"><kbd>Space</kbd></th><td>Fire!</td></tr>
+          <tr><th scope="row">Drag with the mouse</th><td>Aim like a slingshot (pull back)</td></tr>
           <tr><th scope="row"><kbd>M</kbd></th><td>Sound on / off</td></tr>
         </tbody>
       </table>
@@ -197,6 +235,12 @@
 
     <div class="visually-hidden" id="announcer" aria-live="polite"></div>
   </main>
+
+  <!-- Phones held upright: the game needs landscape -->
+  <div class="rotate-hint" aria-live="polite">
+    <div class="rotate-icon" aria-hidden="true">📱↻</div>
+    <p>Turn your phone sideways to play!</p>
+  </div>
 
   <script src="js/audio.js"></script>
   <script src="js/terrain.js"></script>

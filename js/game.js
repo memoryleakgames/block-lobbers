@@ -29,6 +29,11 @@
     Equal: "powerUp",
     NumpadSubtract: "powerDown",
     Minus: "powerDown",
+    // On-screen buttons (touch screens) use the same hold-to-repeat as keys.
+    Touch_angleUp: "angleUp",
+    Touch_angleDown: "angleDown",
+    Touch_powerUp: "powerUp",
+    Touch_powerDown: "powerDown",
   };
 
   const PATH_COLORS = ["rgba(191,219,254,0.8)", "rgba(254,215,170,0.85)"];
@@ -81,6 +86,20 @@
       requestAnimationFrame(this.frame);
     }
 
+    // Marks part of the terrain (a crater at px, py with radius r) to be redrawn.
+    markDirty(px, py, r) {
+      if (this.dirty === "all") return;
+      const m = r + 12; // scorch marks reach a little past the crater
+      const a = {
+        x0: Math.floor((px - m) / CELL) - 1, y0: Math.floor((py - m) / CELL) - 1,
+        x1: Math.ceil((px + m) / CELL) + 1, y1: Math.ceil((py + m) / CELL) + 1,
+      };
+      const d = this.dirty;
+      this.dirty = d
+        ? { x0: Math.min(d.x0, a.x0), y0: Math.min(d.y0, a.y0), x1: Math.max(d.x1, a.x1), y1: Math.max(d.y1, a.y1) }
+        : a;
+    }
+
     makeLayer(w, h) {
       const c = document.createElement("canvas");
       c.width = w;
@@ -94,7 +113,7 @@
       this.terrain = new Terrain(id);
       this.theme = THEMES[id];
       this.g = GRAVITY * (this.theme.gravity || 1); // the moon has low gravity
-      this.terrainDirty = true;
+      this.dirty = "all";
       this.terrainVersion += 1;
       this.renderBackground();
       this.makeClouds();
@@ -169,7 +188,7 @@
         p.x = cx * CELL + CELL / 2;
         p.y = row * CELL;
       }
-      this.terrainDirty = true;
+      this.dirty = "all";
       this.terrainVersion += 1;
     }
 
@@ -211,6 +230,38 @@
     keyUp(e) {
       if (e.key === "Shift") this.fine = false;
       this.keys.delete(e.code);
+    }
+
+    // Touch screens: an on-screen aim button pressed (on = true) or let go.
+    holdButton(action, on) {
+      const code = `Touch_${action}`;
+      if (!on) {
+        this.keys.delete(code);
+      } else if (this.state === "aiming" && !this.keys.has(code)) {
+        this.keys.set(code, 0);
+        this.adjustAim(action, 1);
+      }
+    }
+
+    // Touch screens (and mouse): drag to aim like a slingshot. (dx, dy) is the pull,
+    // from where the finger is now back to where it started, in game pixels:
+    // its direction sets the angle and its length sets the power.
+    aimByDrag(dx, dy) {
+      if (this.state !== "aiming") return;
+      const len = Math.hypot(dx, dy);
+      if (len < 12) return; // a tiny wiggle is not an aim
+      const p = this.players[this.cur];
+      let sa = (Math.atan2(-dy, dx) * 180) / Math.PI; // 0 = right, 90 = up
+      if (sa < 0) sa = sa < -90 ? 180 : 0; // pulling to aim downward: use flat
+      const before = Math.round(p.angle) * 1000 + Math.round(p.power);
+      p.angle = clamp(p.i === 0 ? sa : 180 - sa, 0, 180);
+      p.power = clamp(len / 2.6, 5, 100);
+      if (Math.round(p.angle) * 1000 + Math.round(p.power) !== before) this.sound.tick();
+    }
+
+    // Fire button: only while aiming.
+    tryFire() {
+      if (this.state === "aiming") this.fire();
     }
 
     releaseKeys() {
@@ -640,7 +691,7 @@
       }
       const removed = t.carve(p.x, p.y, 7);
       if (removed.length) {
-        this.terrainDirty = true;
+        this.markDirty(p.x, p.y, 7);
         this.terrainVersion += 1;
         this.sound.dig();
         const b = removed[0];
@@ -723,7 +774,7 @@
 
     explode(x, y, b, direct) {
       const removed = this.terrain.carve(x, y, b.crater);
-      this.terrainDirty = true;
+      this.markDirty(x, y, b.crater);
       this.terrainVersion += 1;
 
       // Flying block debris.
@@ -867,7 +918,7 @@
         this.damage(hitPl, s.w.blast.damage, "");
       } else if (t.solidAt(x, y)) {
         if (t.carve(x, y, s.w.blast.crater).length) {
-          this.terrainDirty = true;
+          this.markDirty(x, y, s.w.blast.crater);
           this.terrainVersion += 1;
         }
       }
@@ -889,7 +940,7 @@
     wipeWorld(keeper, x, y) {
       const keepCx = keeper ? Math.floor(keeper.x / CELL) : -100;
       const removed = this.terrain.wipe(keepCx, 3, FLOOR_ROWS);
-      this.terrainDirty = true;
+      this.dirty = "all";
       this.terrainVersion += 1;
       const n = Math.min(450, removed.length);
       for (let i = 0; i < n; i++) {
@@ -1226,9 +1277,9 @@
 
     render() {
       const c = this.ctx;
-      if (this.terrainDirty) {
-        this.terrain.render(this.terrainCanvas.getContext("2d"));
-        this.terrainDirty = false;
+      if (this.dirty) {
+        this.terrain.render(this.terrainCanvas.getContext("2d"), this.dirty === "all" ? null : this.dirty);
+        this.dirty = null;
         // Outermost block columns, darkened, used to fill past the map edges.
         const e = this.edgeCanvas.getContext("2d");
         e.globalCompositeOperation = "source-over";
@@ -1311,6 +1362,7 @@
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.clearRect(0, 0, w, h);
       const k = w / W;
+      if (this.drag && this.state === "aiming") this.drawDrag(c, k);
       c.setTransform(k * z, 0, 0, k * z, k * ox, k * oy);
       if (this.state === "aiming") {
         this.drawLastPath(c);
@@ -1321,6 +1373,32 @@
       this.drawBubbles(c);
       this.drawGrenadeTimers(c);
       this.drawTexts(c);
+    }
+
+    // Slingshot line while dragging to aim (screen space).
+    drawDrag(c, k) {
+      const d = this.drag;
+      c.setTransform(k, 0, 0, k, 0, 0);
+      c.save();
+      c.lineCap = "round";
+      c.strokeStyle = "rgba(255,255,255,0.7)";
+      c.lineWidth = 3;
+      c.setLineDash([6, 8]);
+      c.beginPath();
+      c.moveTo(d.x0, d.y0);
+      c.lineTo(d.x1, d.y1);
+      c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = "rgba(255,255,255,0.25)";
+      c.beginPath();
+      c.arc(d.x0, d.y0, 14, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.fillStyle = "#facc15";
+      c.beginPath();
+      c.arc(d.x1, d.y1, 10, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
     }
 
     drawSun(c) {
