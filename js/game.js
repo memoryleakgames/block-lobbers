@@ -63,6 +63,7 @@
       this.beams = []; // disco laser beams (drawn briefly)
       this.particles = [];
       this.texts = [];
+      this.bubbles = []; // speech bubbles: { pl, text, t, life }
       this.flashes = [];
       this.shake = 0;
       this.time = 0;
@@ -92,6 +93,7 @@
     setupMap(id) {
       this.terrain = new Terrain(id);
       this.theme = THEMES[id];
+      this.g = GRAVITY * (this.theme.gravity || 1); // the moon has low gravity
       this.terrainDirty = true;
       this.terrainVersion += 1;
       this.renderBackground();
@@ -130,6 +132,7 @@
       this.beams = [];
       this.particles = [];
       this.texts = [];
+      this.bubbles = [];
       this.flashes = [];
       this.winner = null;
       this.result = null;
@@ -142,6 +145,15 @@
 
     placePlayers() {
       const t = this.terrain;
+      if (t.spawns) {
+        // Levels like caves and castles have fixed starting spots.
+        for (const p of this.players) {
+          const sp = t.spawns[p.i];
+          p.x = sp.cx * CELL + CELL / 2;
+          p.y = sp.row * CELL;
+        }
+        return;
+      }
       for (const p of this.players) {
         let cx = 0;
         for (let tries = 0; tries < 300; tries++) {
@@ -288,6 +300,8 @@
         return;
       }
       p.ammo[p.weapon] -= 1;
+      this.hitThisTurn = new Set(); // who got hurt by this shot (for reactions)
+      this.turnSuper = !!w.super;
       this.projs = [];
       this.specials = [];
       if (w.super) {
@@ -356,7 +370,7 @@
           return;
         }
       }
-      q.vy += GRAVITY * q.gScale * dt;
+      q.vy += this.g * q.gScale * dt;
     }
 
     // Moves a projectile through one physics step in small sub-steps.
@@ -578,7 +592,7 @@
       p.spin += p.rollDir * dt * 1.6;
       if (p.rollT > 3) return this.detonate(p, p.x, p.y - 5, null);
       if (!t.solidAt(p.x, p.y + 1)) {
-        p.vy += GRAVITY * dt;
+        p.vy += this.g * dt;
         let dy = p.vy * dt;
         while (dy > 0) {
           if (t.solidAt(p.x, p.y + 1)) {
@@ -753,6 +767,18 @@
       }
     }
 
+    // Shows a speech bubble over a player: a random line of that character for this
+    // kind of moment (hurt, taunt, fall, self, win, lose), after an optional delay.
+    say(pl, kind, delay = 0, life = 2) {
+      this.sayText(pl, L.characterLine(pl.char, kind), delay, life);
+    }
+
+    sayText(pl, text, delay = 0, life = 2) {
+      if (!pl || pl.blown || pl.squash) return;
+      this.bubbles = this.bubbles.filter((b) => b.pl !== pl);
+      this.bubbles.push({ pl, text, t: -delay, life });
+    }
+
     damage(pl, dmg, label) {
       pl.life = Math.max(0, pl.life - dmg);
       pl.hurtT = 0.6;
@@ -760,6 +786,13 @@
       if (label) this.texts.push({ x: pl.x, y: pl.y - 96, text: label, color: "#fde047", t: 0 });
       this.sound.hurt();
       this.hooks.onAnnounce(`${pl.name} loses ${dmg} life. ${pl.life} left.`);
+      if (this.hitThisTurn) this.hitThisTurn.add(pl);
+      if (!this.turnSuper) {
+        // React, but don't chatter on every disco laser.
+        const busy = this.bubbles.some((b) => b.pl === pl && b.t >= 0 && b.t < 0.9);
+        const self = pl === this.players[this.cur] && this.state === "flying";
+        if (!busy) this.say(pl, pl.life <= 0 ? "lose" : self ? "self" : "hurt");
+      }
     }
 
     // ---------- Specials: air-drop plane and disco ball ----------
@@ -888,6 +921,7 @@
           foe.y = floorY;
           this.damage(foe, foe.life, "");
           this.texts.push({ x: clamp(foe.x, 280, W - 280), y: H * 0.32, text: "SQUASHED!", color: "#fde047", t: 0, huge: true, life: 3.5 });
+          this.say(s.shooter, "win", 1.4, 3);
           this.ending = {
             title: `${s.shooter.name} wins!`,
             detail: `${foe.name} got squashed by a giant rubber duck!`,
@@ -934,6 +968,8 @@
           s.y = -120;
           s.vy = 70;
           this.sound.longWhistle(4.6);
+          this.sayText(s.shooter, "oops.", 1.2, 4);
+          this.sayText(s.foe, "oops.", 2.1, 3.1);
         }
         return;
       }
@@ -963,6 +999,10 @@
     }
 
     beginResolve(wait) {
+      const foe = this.players[1 - this.cur];
+      if (!this.turnSuper && foe.life > 0 && this.hitThisTurn && !this.hitThisTurn.has(foe) && Math.random() < 0.65) {
+        this.say(foe, "taunt", 0.15);
+      }
       this.state = "resolving";
       this.resolveT = 0;
       this.resolveWait = wait;
@@ -985,6 +1025,7 @@
       this.result = { winner, players: this.players, ...(this.ending || {}) };
       if (winner) {
         winner.winT = 0.001;
+        this.say(winner, "win", 0.5, 3.5);
         this.sound.win();
       } else {
         this.sound.draw();
@@ -1004,7 +1045,7 @@
         if (pl.winT > 0) pl.winT += dt;
         if (pl.blown) {
           // Launched off the map by a super weapon.
-          pl.blown.vy += GRAVITY * 0.1 * dt;
+          pl.blown.vy += this.g * 0.1 * dt;
           pl.x += pl.blown.vx * dt;
           pl.y += pl.blown.vy * dt;
           pl.blown.spin += dt * 6;
@@ -1016,11 +1057,12 @@
           if (!this.supported(pl)) {
             pl.falling = true;
             pl.vy = 0;
+            if (!this.turnSuper && pl.life > 0 && Math.random() < 0.6) this.say(pl, "fall");
             pl.fallStartY = pl.y;
           }
           continue;
         }
-        pl.vy += GRAVITY * 1.4 * dt;
+        pl.vy += this.g * 1.4 * dt;
         let dy = pl.vy * dt;
         while (dy > 0) {
           if (this.supported(pl)) break;
@@ -1063,7 +1105,7 @@
       for (const p of this.particles) {
         p.t += dt;
         if (p.kind === "debris" || p.kind === "splash") {
-          p.vy += GRAVITY * dt;
+          p.vy += this.g * dt;
           p.x += p.vx * dt;
           p.y += p.vy * dt;
           if (p.kind === "debris" && p.vy > 0 && t.solidAt(p.x, p.y)) {
@@ -1093,6 +1135,8 @@
       this.flashes = this.flashes.filter((f) => f.t < f.dur);
       for (const b of this.beams) b.t += dt;
       this.beams = this.beams.filter((b) => b.t < 0.22);
+      for (const b of this.bubbles) b.t += dt;
+      this.bubbles = this.bubbles.filter((b) => b.t < b.life && !b.pl.blown && !b.pl.squash);
       for (const tx of this.texts) tx.t += dt;
       this.texts = this.texts.filter((tx) => tx.t < (tx.life || 1.4));
       this.shake = Math.max(0, this.shake - dt * 30);
@@ -1108,7 +1152,7 @@
           let y = p.y;
           // Look ahead to the top of the arc so the zoom starts early and smoothly.
           if (!p.rolling && !p.digging && !p.resting && p.vy < 0 && p.gScale > 0 && p.kind !== "firework") {
-            y = p.y - (p.vy * p.vy) / (2 * GRAVITY * p.gScale);
+            y = p.y - (p.vy * p.vy) / (2 * this.g * p.gScale);
           }
           top = Math.min(top, y - 20);
         }
@@ -1129,6 +1173,13 @@
       this.sky = this.ctx.createLinearGradient(0, 0, 0, H);
       this.sky.addColorStop(0, th.sky[0]);
       this.sky.addColorStop(1, th.sky[1]);
+
+      this.stars = th.stars
+        ? Array.from({ length: 90 }, () => ({
+            x: Math.floor(rand(0, W)), y: Math.floor(rand(0, H * 0.6)), s: Math.random() < 0.2 ? 3 : 2,
+            tw: rand(1, 3), ph: rand(0, 6.3),
+          }))
+        : null;
 
       // Two layers of distant blocky hills, three screens wide (x from -W to 2W).
       const c = this.bgCanvas.getContext("2d");
@@ -1153,6 +1204,7 @@
 
     makeClouds() {
       this.clouds = [];
+      if (this.theme.stars) return; // no clouds in space
       for (let n = 0; n < 7; n++) {
         const cols = 4 + Math.floor(Math.random() * 5);
         const blocks = [];
@@ -1197,6 +1249,12 @@
       c.imageSmoothingEnabled = false;
       c.fillStyle = this.sky;
       c.fillRect(0, 0, W, H);
+      if (this.stars) {
+        for (const st of this.stars) {
+          c.fillStyle = `rgba(255,255,255,${0.5 + 0.5 * Math.sin(this.time * st.tw + st.ph)})`;
+          c.fillRect(st.x, st.y, st.s, st.s);
+        }
+      }
       this.drawSun(c);
       this.drawClouds(c);
 
@@ -1260,7 +1318,7 @@
       }
       this.drawBeams(c);
       this.players.forEach((pl) => this.drawNameTag(c, pl));
-      this.drawOops(c);
+      this.drawBubbles(c);
       this.drawGrenadeTimers(c);
       this.drawTexts(c);
     }
@@ -1268,6 +1326,22 @@
     drawSun(c) {
       const sx = (this.theme.sun[0] * W) / 960;
       const sy = (this.theme.sun[1] * H) / 540 + 40;
+      if (this.theme.earth) {
+        // The Earth, seen from the moon: a blocky blue and green ball.
+        const B = 8;
+        for (let by = -5; by < 5; by++) {
+          for (let bx = -5; bx < 5; bx++) {
+            if ((bx + 0.5) ** 2 + (by + 0.5) ** 2 > 25) continue;
+            const land = Math.sin(bx * 1.3 + by * 0.7) + Math.cos(by * 1.1 - bx * 0.4) > 0.9;
+            c.fillStyle = land ? "#4ade80" : by + bx < -4 ? "#7dd3fc" : "#2563eb";
+            c.fillRect(sx + bx * B, sy + by * B, B, B);
+          }
+        }
+        c.fillStyle = "rgba(255,255,255,0.85)";
+        c.fillRect(sx - 16, sy - 32, 24, 8);
+        c.fillRect(sx + 8, sy + 16, 16, 8);
+        return;
+      }
       const glow = c.createRadialGradient(sx, sy, 10, sx, sy, 120);
       glow.addColorStop(0, "rgba(255,248,200,0.75)");
       glow.addColorStop(1, "rgba(255,248,200,0)");
@@ -1502,35 +1576,42 @@
       c.fillRect(x - 1, y + 4, 3, 3 + Math.floor(Math.random() * 3));
     }
 
-    // "oops." speech bubbles while the nuke falls (one player notices first).
-    drawOops(c) {
-      const s = this.specials.find((sp) => sp.type === "nuke" && sp.phase === "in");
-      if (!s) return;
-      [s.shooter, s.foe].forEach((pl, n) => {
-        if (s.t < 1.2 + n * 0.9) return;
-        const x = pl.x;
+    // Speech bubbles above the players' name tags.
+    drawBubbles(c) {
+      c.font = "italic 700 15px 'Segoe UI', system-ui, sans-serif";
+      for (const b of this.bubbles) {
+        if (b.t < 0) continue;
+        const pl = b.pl;
+        const pop = Math.min(1, b.t / 0.12); // quick pop-in
+        const fade = b.t > b.life - 0.3 ? (b.life - b.t) / 0.3 : 1;
+        const x = clamp(pl.x, 70, W - 70);
         const tagTop = this.playerY(pl) - getCharacter(pl.char).top * 2 - 30;
         const by = tagTop - 40;
-        c.font = "italic 700 16px 'Segoe UI', system-ui, sans-serif";
-        const w = c.measureText("oops.").width + 22;
+        const w = c.measureText(b.text).width + 22;
+        c.save();
+        c.globalAlpha = fade;
+        c.translate(pl.x, by + 38);
+        c.scale(pop, pop);
+        c.translate(-pl.x, -(by + 38));
         c.fillStyle = "#ffffff";
         c.strokeStyle = "rgba(12,18,34,0.85)";
         c.lineWidth = 2;
         this.roundRect(c, x - w / 2, by, w, 28, 10);
         c.stroke();
         c.beginPath();
-        c.moveTo(x - 6, by + 27);
-        c.lineTo(x + 2, by + 38);
-        c.lineTo(x + 6, by + 27);
+        c.moveTo(pl.x - 6, by + 27);
+        c.lineTo(pl.x + 2, by + 38);
+        c.lineTo(pl.x + 6, by + 27);
         c.closePath();
         c.fill();
         c.stroke();
-        c.fillRect(x - 5, by + 25, 10, 3); // hide the outline where the tail joins
+        c.fillRect(pl.x - 5, by + 25, 10, 3); // hide the outline where the tail joins
         c.fillStyle = "#111827";
         c.textAlign = "center";
         c.textBaseline = "middle";
-        c.fillText("oops.", x, by + 14.5);
-      });
+        c.fillText(b.text, x, by + 14.5);
+        c.restore();
+      }
     }
 
     // Blocky mushroom cloud that rises, grows and cools from yellow to gray.

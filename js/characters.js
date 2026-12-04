@@ -17,6 +17,7 @@
   const CHARACTERS = [
     {
       id: "kid", name: "Kid", top: 28,
+      say: { hurt: ["Ow!", "Mooom!", "Not fair!"], taunt: ["Ha! Missed!", "Nope!", "Too slow!"], win: ["Easy peasy!", "Woo-hoo!"] },
       arm: (tm) => [tm.dark, SKIN],
       draw(R, tm) {
         R(-5, -9, 4, 9, "#26314a"); R(1, -9, 4, 9, "#26314a");
@@ -29,6 +30,7 @@
     },
     {
       id: "robot", name: "Robot", top: 34,
+      say: { hurt: ["OUCH. ERROR.", "DOES NOT COMPUTE"], taunt: ["MISS DETECTED.", "BEEP BOOP. HA."], win: ["VICTORY.EXE"], fall: ["WHEEE.EXE"] },
       arm: () => ["#6b7280", "#374151"],
       draw(R, tm) {
         R(-5, -9, 4, 9, "#6b7280"); R(1, -9, 4, 9, "#6b7280");
@@ -42,6 +44,7 @@
     },
     {
       id: "astronaut", name: "Astronaut", top: 30,
+      say: { hurt: ["Houston, ouch!", "Oof!"], taunt: ["Missed by a light-year!", "Not even close!"], win: ["One giant win!"] },
       arm: () => ["#e5e7eb", "#9ca3af"],
       draw(R, tm) {
         R(-5, -9, 4, 9, "#e5e7eb"); R(1, -9, 4, 9, "#e5e7eb");
@@ -54,6 +57,7 @@
     },
     {
       id: "pirate", name: "Pirate", top: 30,
+      say: { hurt: ["Arrr!", "Shiver me timbers!"], taunt: ["Ye missed, matey!", "Arrr, nope!"], win: ["Yo ho ho!"], self: ["Blimey..."] },
       arm: () => ["#e5e7eb", SKIN],
       draw(R, tm) {
         R(-5, -9, 4, 9, "#1f2937"); R(1, -9, 4, 9, "#1f2937");
@@ -68,6 +72,7 @@
     },
     {
       id: "wizard", name: "Wizard", top: 41,
+      say: { hurt: ["My beard!", "Ouch, my hat!"], taunt: ["Ha! Magic shield!", "Missed me!"], win: ["Abraca-WIN!"] },
       arm: (tm) => [tm.dark, SKIN],
       draw(R, tm) {
         R(-4, -2, 3, 2, "#3f2a1d"); R(2, -2, 3, 2, "#3f2a1d");
@@ -82,6 +87,7 @@
     },
     {
       id: "princess", name: "Princess", top: 34,
+      say: { hurt: ["How rude!", "My crown!"], taunt: ["Missed, peasant!", "Hmph!"], win: ["Bow down!"] },
       arm: (tm) => [tm.main, SKIN],
       draw(R, tm) {
         R(-4, -3, 3, 3, "#f472b6"); R(1, -3, 3, 3, "#f472b6");
@@ -97,6 +103,7 @@
     },
     {
       id: "hero", name: "Super Hero", top: 29,
+      say: { hurt: ["Not today!", "Oof!"], taunt: ["Too slow!", "Super dodge!"], win: ["Justice!"] },
       arm: (tm) => [tm.main, "#1f2937"],
       draw(R, tm) {
         R(-10, -19, 5, 15, tm.dark); R(-11, -8, 3, 4, tm.dark);
@@ -113,6 +120,7 @@
     },
     {
       id: "dino", name: "Dino Suit", top: 32,
+      say: { hurt: ["RAWR!?", "Ow ow ow!"], taunt: ["RAWR! Missed!", "Ha!"], win: ["RAAAAWR!"], fall: ["RAWR-AAAH!"] },
       arm: () => ["#4ade80", "#16a34a"],
       draw(R, tm) {
         const G = "#4ade80";
@@ -130,6 +138,7 @@
     },
     {
       id: "chicken", name: "Chicken", top: 32,
+      say: { hurt: ["BAWK!", "BAWK BAWK!?"], taunt: ["Bawk bawk, missed!", "Cluck!"], win: ["Winner winner!"], self: ["Bawk...?"], fall: ["BAAAWK!"], lose: ["bawk..."] },
       arm: () => ["#f8fafc", "#e2e8f0"],
       draw(R, tm) {
         const Wt = "#f8fafc";
@@ -146,6 +155,23 @@
       },
     },
   ];
+
+  // Speech bubble lines used when a character has none of their own for that moment.
+  const DEFAULT_LINES = {
+    hurt: ["Ouch!", "Hey!", "Ow!"],
+    taunt: ["Ha! Missed!", "Nope!"],
+    fall: ["Whoa!", "Aaah!"],
+    self: ["Oops!", "Whoops..."],
+    win: ["Yes!", "I win!"],
+    lose: ["Noooo!", "Rematch!"],
+  };
+
+  // A random line for a character and a kind of moment.
+  function characterLine(id, kind) {
+    const own = getCharacter(id).say || {};
+    const list = own[kind] || DEFAULT_LINES[kind] || ["..."];
+    return list[Math.floor(Math.random() * list.length)];
+  }
 
   function getCharacter(id) {
     return CHARACTERS.find((ch) => ch.id === id) || CHARACTERS[0];
@@ -185,5 +211,5 @@
     return cv.toDataURL();
   }
 
-  Object.assign(L, { TEAMS, CHARACTERS, getCharacter, drawCharacter, characterPreview });
+  Object.assign(L, { TEAMS, CHARACTERS, getCharacter, characterLine, drawCharacter, characterPreview });
 })();

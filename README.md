@@ -27,6 +27,13 @@ and can be changed in the middle of a game.
 - If the ground under a player is blown away, they fall, and a long fall hurts.
 - High shots make the camera zoom out so you can follow them.
 
+### Levels
+Pick a level on the start screen (or Random): Rolling Hills, Big Mountain, Canyon, Islands,
+Underground Caves (dig your way out!), Castle Siege, The Great Wall, Candy Land and
+Cheese Moon (low gravity).
+
+Characters talk back in speech bubbles when they get hit, dodge a shot, fall or win.
+
 ### Weapons
 | Weapon | Ammo | What it does |
 | --- | --- | --- |
