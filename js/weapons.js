@@ -52,7 +52,75 @@
     { id: "disco", name: "Disco Ball", ammo: 1, kind: "disco", noAim: true,
       blast: { crater: 8, radius: 0, damage: 4, size: 0 },
       desc: "Drops from the sky and fires lasers. No aiming needed!" },
+    // Super weapons: they wipe out the whole map and end the round on the spot.
+    { id: "duck", name: "Giant Rubber Duck", ammo: 1, kind: "duck", noAim: true, super: true,
+      blast: { crater: 0, radius: 0, damage: 100, size: 3 },
+      desc: "SUPER! A giant duck squashes everything. You win!" },
+    { id: "nuke", name: "Nuke", ammo: 1, kind: "nuke", noAim: true, super: true,
+      blast: { crater: 0, radius: 0, damage: 100, size: 3 },
+      desc: "SUPER! Blows up the whole world. Everybody loses!" },
   ];
+
+  // Pixel maps for the super weapons (one letter per pixel, "." = empty).
+  const DUCK = [
+    "......YYYY......",
+    ".....YYYYYY.....",
+    "....YYYYYWKY....",
+    "....YYYYYKKYOO..",
+    "....YYYYYYYYOOOO",
+    ".....YYYYYYOOO..",
+    "......YYYYY.....",
+    "Y....YYYYYYY....",
+    "YY..YYYYYYYYYY..",
+    "YYYYYYDDDDYYYYY.",
+    "YYYYYYYDDDDYYYYY",
+    ".YYYYYYYYYYYYYYY",
+    "..DYYYYYYYYYYYD.",
+    "....DDDDDDDDDD..",
+  ];
+  const NUKE = [
+    "..KKKK..",
+    ".KKKKKK.",
+    "KK.GG.KK",
+    "...GG...",
+    "..GGGG..",
+    ".GGGGGG.",
+    ".GYKYKG.",
+    ".GKYKYG.",
+    ".GYKYKG.",
+    ".GGGGGG.",
+    ".LGGGGG.",
+    "..LGGG..",
+    "...LG...",
+  ];
+
+  // Draws a pixel map. Facing right, (x, y) is the left edge (right edge when face = -1)
+  // and the bottom (alignY = 1) or vertical center (alignY = 0.5).
+  function drawMap(c, map, colors, x, y, size, face, alignY) {
+    const top = y - map.length * size * alignY;
+    map.forEach((row, ry) => {
+      for (let rx = 0; rx < row.length; rx++) {
+        const col = colors[row[rx]];
+        if (!col) continue;
+        c.fillStyle = col;
+        const px = face > 0 ? x + rx * size : x - (rx + 1) * size;
+        c.fillRect(Math.round(px), Math.round(top + ry * size), Math.ceil(size), Math.ceil(size));
+      }
+    });
+  }
+
+  // Rubber duck centered on x with its bottom at y. alarm = flash red (about to blow).
+  function drawDuck(c, x, y, size, face, alarm) {
+    const colors = alarm
+      ? { Y: "#ef4444", D: "#b91c1c", K: "#1b1b1b", W: "#ffffff", O: "#fde047" }
+      : { Y: "#facc15", D: "#eab308", K: "#1b1b1b", W: "#ffffff", O: "#f97316" };
+    drawMap(c, DUCK, colors, x - face * 8 * size, y, size, face, 1);
+  }
+
+  // Falling nuke (nose down) centered on x, y.
+  function drawNuke(c, x, y, size) {
+    drawMap(c, NUKE, { K: "#1f2937", G: "#64748b", L: "#94a3b8", Y: "#facc15" }, x - 4 * size, y, size, 1, 0.5);
+  }
 
   // Draws a projectile sprite centered at (x, y). t = time (flicker / spin),
   // ang = flight direction in radians (for pointed things like arrows).
@@ -198,6 +266,12 @@
       case "disco":
         drawDiscoBall(c, rx, ry, t, 2);
         break;
+      case "duck":
+        drawDuck(c, x, y + 8, 1.1, 1, false);
+        break;
+      case "nuke":
+        drawNuke(c, x, y, 1.3);
+        break;
       default:
         box(6, "#ffffff");
     }
@@ -235,5 +309,5 @@
     return url;
   }
 
-  Object.assign(L, { WEAPONS, drawSprite, drawDiscoBall, weaponIcon });
+  Object.assign(L, { WEAPONS, drawSprite, drawDiscoBall, drawDuck, drawNuke, weaponIcon });
 })();

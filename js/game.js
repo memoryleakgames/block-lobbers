@@ -4,7 +4,7 @@
   "use strict";
 
   const L = window.Lobbers;
-  const { W, H, CELL, GW, BASE, THEMES, Terrain, WEAPONS, drawSprite, drawDiscoBall, drawCharacter, getCharacter } = L;
+  const { W, H, CELL, GW, GH, BASE, THEMES, Terrain, WEAPONS, drawSprite, drawDiscoBall, drawDuck, drawNuke, drawCharacter, getCharacter } = L;
 
   const GRAVITY = 320; // pixels per second squared
   const MAX_SPEED = 640; // launch speed at 100 power
@@ -37,6 +37,7 @@
 
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const FLOOR_ROWS = 4; // rows of ground the super weapons leave behind
   const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
   class Game {
@@ -132,6 +133,8 @@
       this.flashes = [];
       this.winner = null;
       this.result = null;
+      this.ending = null; // { title, detail } when a super weapon ended the round
+      this.whiteout = 0;
       this.keys.clear();
       this.cur = Math.random() < 0.5 ? 0 : 1;
       this.startTurn();
@@ -287,7 +290,12 @@
       p.ammo[p.weapon] -= 1;
       this.projs = [];
       this.specials = [];
-      if (w.kind === "disco") {
+      if (w.super) {
+        const foe = this.players[1 - p.i];
+        const x = w.kind === "duck" ? clamp(foe.x, 120, W - 120) : W / 2;
+        this.specials.push({ type: w.kind, shooter: p, foe, w, phase: "in", t: 0, x, y: -260, vy: 300, dir: foe.x > p.x ? 1 : -1 });
+        this.sound.drop();
+      } else if (w.kind === "disco") {
         this.specials.push({ type: "disco", shooter: p, w, phase: "down", t: 0, x: W / 2, y: -60, spin: 0, fired: 0, next: 0 });
         this.sound.disco();
       } else if (w.kind === "triple") {
@@ -749,6 +757,8 @@
 
     updateSpecial(s, dt) {
       s.t += dt;
+      if (s.type === "duck") return this.updateDuck(s, dt);
+      if (s.type === "nuke") return this.updateNuke(s, dt);
       if (s.type === "plane") {
         s.x += s.dir * 340 * dt;
         while (s.dropped < s.drops.length && s.x >= s.drops[s.dropped]) {
@@ -826,6 +836,99 @@
       }
     }
 
+    // ---------- Super weapons ----------
+
+    // Wipes out the map (except a pillar under `keeper`, if any) and sends the blocks flying.
+    wipeWorld(keeper, x, y) {
+      const keepCx = keeper ? Math.floor(keeper.x / CELL) : -100;
+      const removed = this.terrain.wipe(keepCx, 3, FLOOR_ROWS);
+      this.terrainDirty = true;
+      this.terrainVersion += 1;
+      const n = Math.min(450, removed.length);
+      for (let i = 0; i < n; i++) {
+        const b = removed[Math.floor(Math.random() * removed.length)];
+        const a = Math.atan2(b.y - y, b.x - x) + rand(-0.3, 0.3);
+        const sp = rand(250, 750);
+        this.particles.push({
+          kind: "debris", x: b.x, y: b.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rand(100, 320),
+          size: Math.random() < 0.5 ? 5 : 4, color: BASE[b.t], t: 0, life: rand(1.2, 2.4),
+        });
+      }
+      this.shake = 26;
+    }
+
+    // Giant Rubber Duck: falls on the other player, flattens the map, squeaks, waddles off.
+    // The player who used it wins.
+    updateDuck(s, dt) {
+      const foe = s.foe;
+      const floorY = (GH - FLOOR_ROWS) * CELL;
+      if (s.phase === "in") {
+        s.vy += 2400 * dt;
+        s.y += s.vy * dt;
+        if (!s.hit && s.y >= foe.y - BODY_H) {
+          s.hit = true;
+          this.wipeWorld(s.shooter, foe.x, foe.y);
+          this.sound.explode(3);
+          this.sound.squeak();
+          foe.squash = true;
+          foe.y = floorY;
+          this.damage(foe, foe.life, "");
+          this.texts.push({ x: clamp(foe.x, 280, W - 280), y: H * 0.32, text: "SQUASHED!", color: "#fde047", t: 0, huge: true, life: 2.2 });
+          this.ending = {
+            title: `${s.shooter.name} wins!`,
+            detail: `${foe.name} got squashed by a giant rubber duck!`,
+          };
+        }
+        if (s.y >= floorY) {
+          s.y = floorY;
+          s.phase = "sit";
+          s.t = 0;
+          this.sound.thud();
+          this.dust(s.x - 80, floorY, 12);
+          this.dust(s.x + 80, floorY, 12);
+        }
+      } else if (s.phase === "sit") {
+        if (!s.squeaked && s.t > 0.9) {
+          s.squeaked = true;
+          this.sound.squeak();
+          this.texts.push({ x: s.x, y: floorY - 230, text: "Squeak!", color: "#ffffff", t: 0, big: true });
+        }
+        if (s.t > 1.8) {
+          s.phase = "out";
+          s.t = 0;
+        }
+      } else {
+        s.x += s.dir * 260 * dt; // waddle off the far edge
+        if (s.x < -300 || s.x > W + 300) s.done = true;
+      }
+    }
+
+    // Nuke: drops in the middle and wipes out the whole world. Everybody loses.
+    updateNuke(s, dt) {
+      if (s.phase === "in") {
+        s.vy += 1400 * dt;
+        s.y += s.vy * dt;
+        const ground = this.terrain.surfaceRow(Math.floor(s.x / CELL)) * CELL;
+        if (s.y >= ground) {
+          s.phase = "boom";
+          s.t = 0;
+          s.gy = (GH - FLOOR_ROWS) * CELL;
+          this.wipeWorld(null, s.x, ground);
+          this.whiteout = 1.4;
+          this.sound.nuke();
+          for (const pl of this.players) {
+            const d = pl.x < s.x ? -1 : 1;
+            pl.blown = { vx: d * rand(150, 250), vy: -rand(1100, 1300), spin: 0 };
+            this.damage(pl, pl.life, "");
+          }
+          this.texts.push({ x: W / 2, y: H * 0.3, text: "KA-BOOOOM!", color: "#fde047", t: 0, huge: true, life: 2.4 });
+          this.ending = { title: "Everybody loses!", detail: "The nuke blew up the whole world. Nobody wins!" };
+        }
+      } else if (s.t > 3.4) {
+        s.done = true;
+      }
+    }
+
     beginResolve(wait) {
       this.state = "resolving";
       this.resolveT = 0;
@@ -846,7 +949,7 @@
       this.winner = winner;
       this.overT = 0;
       this.overShown = false;
-      this.result = { winner, players: this.players };
+      this.result = { winner, players: this.players, ...(this.ending || {}) };
       if (winner) {
         winner.winT = 0.001;
         this.sound.win();
@@ -866,6 +969,15 @@
       for (const pl of this.players) {
         if (pl.hurtT > 0) pl.hurtT -= dt;
         if (pl.winT > 0) pl.winT += dt;
+        if (pl.blown) {
+          // Launched off the map by a super weapon.
+          pl.blown.vy += GRAVITY * 0.3 * dt;
+          pl.x += pl.blown.vx * dt;
+          pl.y += pl.blown.vy * dt;
+          pl.blown.spin += dt * 12;
+          continue;
+        }
+        if (pl.squash) continue;
 
         if (!pl.falling) {
           if (!this.supported(pl)) {
@@ -891,7 +1003,7 @@
             this.sound.thud();
             this.dust(pl.x, pl.y, 12);
           }
-          if (dist > 30) this.damage(pl, Math.min(25, Math.round((dist - 30) / 5)), "Ouch!");
+          if (dist > 30 && pl.life > 0) this.damage(pl, Math.min(25, Math.round((dist - 30) / 5)), "Ouch!");
         }
       }
     }
@@ -949,8 +1061,9 @@
       for (const b of this.beams) b.t += dt;
       this.beams = this.beams.filter((b) => b.t < 0.22);
       for (const tx of this.texts) tx.t += dt;
-      this.texts = this.texts.filter((tx) => tx.t < 1.4);
+      this.texts = this.texts.filter((tx) => tx.t < (tx.life || 1.4));
       this.shake = Math.max(0, this.shake - dt * 30);
+      this.whiteout = Math.max(0, (this.whiteout || 0) - dt);
     }
 
     // Zooms out (keeping the ground at the bottom) when a shot will go above the
@@ -967,7 +1080,7 @@
           top = Math.min(top, y - 20);
         }
         for (const s of this.specials) {
-          if (s.type === "plane" || s.phase !== "up") top = Math.min(top, s.y - 30);
+          if (s.type === "plane" || (s.type === "disco" && s.phase !== "up")) top = Math.min(top, s.y - 30);
         }
       }
       let target = 1;
@@ -1075,6 +1188,10 @@
       this.drawParticles(c, true);
 
       c.setTransform(1, 0, 0, 1, 0, 0);
+      if (this.whiteout > 0) {
+        c.fillStyle = `rgba(255,252,235,${Math.min(1, this.whiteout)})`;
+        c.fillRect(0, 0, W, H);
+      }
       for (const p of this.projs) {
         if (oy + p.y * z < 0) this.drawOffscreenMarker(c, ox + p.x * z);
       }
@@ -1164,18 +1281,24 @@
     drawPlayer(c, pl) {
       const face = this.screenAngle(pl) <= 90 ? 1 : -1;
       const flash = pl.hurtT > 0 && Math.floor(pl.hurtT * 20) % 2 === 0;
-      if (!pl.falling) {
+      if (!pl.falling && !pl.blown) {
         c.fillStyle = "rgba(0,0,0,0.22)";
         c.fillRect(Math.round(pl.x) - 13, Math.round(pl.y) - 2, 26, 3);
       }
       c.save();
       c.translate(Math.round(pl.x), this.playerY(pl));
-      c.scale(2, 2);
+      if (pl.blown) {
+        c.translate(0, -BODY_H / 2);
+        c.rotate(pl.blown.spin);
+        c.translate(0, BODY_H / 2);
+      }
+      c.scale(pl.squash ? 3.2 : 2, pl.squash ? 0.5 : 2); // squashed flat by the duck
       drawCharacter(c, pl.char, pl.i, face, this.screenAngle(pl), flash);
       c.restore();
     }
 
     drawNameTag(c, pl) {
+      if (pl.blown || pl.squash) return;
       const x = pl.x;
       const y = this.playerY(pl);
       c.font = "700 13px 'Segoe UI', system-ui, -apple-system, sans-serif";
@@ -1271,6 +1394,16 @@
     }
 
     drawSpecial(c, s) {
+      if (s.type === "duck") {
+        const bob = s.phase === "out" ? -Math.abs(Math.sin(s.t * 10)) * 10 : 0;
+        drawDuck(c, s.x, s.y + bob, 14, -s.dir, false);
+        return;
+      }
+      if (s.type === "nuke") {
+        if (s.phase === "in") drawNuke(c, s.x, s.y - 40, 6);
+        else this.drawMushroom(c, s.x, s.gy, s.t);
+        return;
+      }
       if (s.type === "plane") {
         const x = Math.round(s.x);
         const y = Math.round(s.y);
@@ -1307,6 +1440,33 @@
         }
         c.globalAlpha = 1;
       }
+    }
+
+    // Blocky mushroom cloud that rises, grows and cools from yellow to gray.
+    drawMushroom(c, x, gy, t) {
+      const B = 16;
+      const k = ease(Math.min(1, t / 2));
+      const hot = Math.max(0, 1 - t / 1.6);
+      const palette = ["#6b7280", "#9ca3af", "#ef4444", "#f97316", "#fde047", "#fff7cc"];
+      const block = (bx, by) => {
+        const n = Math.abs(Math.sin(bx * 12.9898 + by * 78.233) * 43758.5453) % 1;
+        c.fillStyle = palette[clamp(Math.floor(hot * 4 + n * 1.8), 0, 5)];
+        c.fillRect(Math.round(x + bx), Math.round(by), B, B);
+      };
+      c.globalAlpha = t > 2.6 ? Math.max(0, 1 - (t - 2.6) / 0.8) : 1;
+      const capY = gy - 160 - 300 * k;
+      const rx = 70 + 170 * k;
+      const ry = rx * 0.55;
+      for (let by = capY; by < gy; by += B) {
+        const half = 24 + 30 * k + (gy - by) * 0.1;
+        for (let bx = -half; bx < half; bx += B) block(bx, by);
+      }
+      for (let dy = -ry; dy < ry; dy += B) {
+        for (let dx = -rx; dx < rx; dx += B) {
+          if ((dx / rx) ** 2 + (dy / ry) ** 2 <= 1) block(dx, capY + dy);
+        }
+      }
+      c.globalAlpha = 1;
     }
 
     drawBeams(c) {
@@ -1414,11 +1574,11 @@
       c.textAlign = "center";
       c.textBaseline = "middle";
       for (const t of this.texts) {
-        const k = t.t / 1.4;
+        const k = t.t / (t.life || 1.4);
         c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-        c.font = `900 ${t.big ? 24 : 16}px 'Segoe UI', system-ui, sans-serif`;
+        c.font = `900 ${t.huge ? 64 : t.big ? 24 : 16}px 'Segoe UI', system-ui, sans-serif`;
+        c.lineWidth = t.huge ? 8 : 4;
         const y = Math.round(t.y - t.t * 28);
-        c.lineWidth = 4;
         c.strokeStyle = "rgba(15,23,42,0.85)";
         c.strokeText(t.text, t.x, y);
         c.fillStyle = t.color;

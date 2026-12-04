@@ -50,7 +50,7 @@
   const menuItems = L.WEAPONS.map((w, i) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "wm-item";
+    b.className = w.super ? "wm-item super" : "wm-item";
     b.innerHTML =
       `<img src="${L.weaponIcon(w.id)}" alt="">` +
       `<span class="wm-name">${w.name}</span><span class="wm-ammo"></span>` +
@@ -196,7 +196,10 @@
     const [a, b] = result.players;
     let title;
     let detail;
-    if (!result.winner) {
+    if (result.title) {
+      title = result.title; // a super weapon ended the round
+      detail = result.detail;
+    } else if (!result.winner) {
       title = "It's a draw!";
       detail = "Both players ran out of life at the same time.";
     } else {

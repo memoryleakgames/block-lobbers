@@ -817,6 +817,15 @@ button:focus-visible {
   background: rgba(250, 204, 21, 0.16);
 }
 
+.wm-item.super {
+  border-color: #f472b6;
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.18), rgba(250, 204, 21, 0.14));
+}
+
+.wm-item.super .wm-name {
+  color: #f9a8d4;
+}
+
 .wm-item:disabled {
   opacity: 0.4;
   cursor: not-allowed;

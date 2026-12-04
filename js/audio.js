@@ -196,6 +196,17 @@
       }
     }
 
+    squeak() {
+      this.tone({ freq: 750, to: 1400, dur: 0.12, vol: 0.14 });
+      this.tone({ freq: 1400, to: 820, dur: 0.18, vol: 0.12, delay: 0.12 });
+    }
+
+    nuke() {
+      this.noise({ dur: 2.4, vol: 0.75, from: 2600, to: 40 });
+      this.tone({ freq: 95, to: 24, dur: 2, type: "sine", vol: 0.6 });
+      this.noise({ dur: 1.6, vol: 0.35, from: 500, to: 60, delay: 0.5 });
+    }
+
     draw() {
       [523, 494, 440, 392].forEach((f, i) =>
         this.tone({ freq: f, dur: 0.16, vol: 0.1, delay: i * 0.14 })

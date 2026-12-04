@@ -225,6 +225,23 @@
       return removed;
     }
 
+    // Super weapons: removes every breakable block except the bottom `floor` rows and a
+    // pillar of columns keepCx +/- keepHalf (where the winner stands). Returns the removed blocks.
+    wipe(keepCx, keepHalf, floor) {
+      const removed = [];
+      for (let y = 0; y < GH - floor; y++) {
+        for (let x = 0; x < GW; x++) {
+          const i = y * GW + x;
+          const t = this.grid[i];
+          if (!t || t === T.BEDROCK || Math.abs(x - keepCx) <= keepHalf) continue;
+          this.grid[i] = T.AIR;
+          this.scorch[i] = 0;
+          removed.push({ x: x * CELL + CELL / 2, y: y * CELL + CELL / 2, t });
+        }
+      }
+      return removed;
+    }
+
     // Makes a small flat ledge for a character to stand on.
     flattenAround(cx, row) {
       const fill = this.cellAt(cx, row) || T.DIRT;

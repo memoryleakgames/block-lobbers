@@ -44,7 +44,10 @@ audio, terrain, weapons, characters, game, main.
 - Weapons (ammo, max damage): Rock ∞ 20, Bouncer ×10 25, Bomb ×5 35, Triple Shot ×6 3×12, Cluster Bomb ×4 12+4×10,
   Sky Rain ×4 5×9, Roller ×5 28, Digger ×5 28, Timer Grenade ×5 30, Arrow ×6 22 (straight line),
   Big Boulder ×3 18 (huge crater), Firework ×1 30 (homes in after its peak), Air Drop ×2 3×18 (plane bombs the flare),
-  Disco Ball ×1 22 lasers × 4 (no aiming, shooter immune). Multi-blast weapons are tuned so a perfect hit is
+  Disco Ball ×1 22 lasers × 4 (no aiming, shooter immune).
+- Super weapons (×1 each, available from the start, no aiming): Giant Rubber Duck squashes the other player and
+  flattens the map, so the shooter wins (left standing on a pillar); Nuke wipes out the whole map and launches both
+  players, so everybody loses (draw). Both end the round immediately; the end screen explains what happened. Multi-blast weapons are tuned so a perfect hit is
   near a Bomb and an average one much less. Damage falls off linearly with distance.
 - Map is 1152x648 (6 px blocks). When a shot will rise above the top, the camera zooms out (down to 0.4,
   anchored at the bottom center) and eases back in.

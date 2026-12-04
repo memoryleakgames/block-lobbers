@@ -45,6 +45,13 @@ and can be changed in the middle of a game.
 | Air Drop | 2 | Throw a flare; a plane drops 3 bombs there (18 each) |
 | Disco Ball | 1 | Drops from the sky and fires lasers; no aiming (4 per laser) |
 
+**Super weapons** (one of each per game) end the round on the spot:
+
+| Weapon | What it does |
+| --- | --- |
+| Giant Rubber Duck | Falls on the other player and squashes the whole map flat. **You win!** |
+| Nuke | Blows up the whole world. **Everybody loses!** |
+
 Player names and character picks are saved only in your browser.
 
 ## Stack
