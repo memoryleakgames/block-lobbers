@@ -98,14 +98,15 @@
           </fieldset>
 
           <fieldset>
-            <legend>Terrain</legend>
-            <div class="chips" id="terrain-chips">
-              <label class="chip"><input type="radio" name="terrain" value="random" checked><span>Random</span></label>
-              <label class="chip"><input type="radio" name="terrain" value="hills"><span>Rolling Hills</span></label>
-              <label class="chip"><input type="radio" name="terrain" value="mountain"><span>Big Mountain</span></label>
-              <label class="chip"><input type="radio" name="terrain" value="canyon"><span>Canyon</span></label>
-              <label class="chip"><input type="radio" name="terrain" value="islands"><span>Islands</span></label>
-            </div>
+            <legend>Level</legend>
+            <button type="button" class="level-btn" id="level-btn" aria-haspopup="dialog">
+              <img class="lv-thumb" id="level-thumb" alt="">
+              <span class="lv-text">
+                <span class="lv-name" id="level-name"></span>
+                <span class="lv-desc" id="level-desc"></span>
+              </span>
+              <span class="lv-change">Change ▸</span>
+            </button>
           </fieldset>
 
           <button type="submit" class="btn-primary">Next: pick characters <kbd>Enter</kbd></button>
@@ -156,6 +157,13 @@
       <h2 id="weapon-menu-title">Choose a weapon</h2>
       <div class="wm-grid" id="wm-grid"></div>
       <p class="wm-hint"><kbd>PgUp</kbd> / <kbd>PgDn</kbd> or <kbd>Tab</kbd> switch weapons · <kbd>W</kbd> opens this menu · <kbd>Esc</kbd> closes it</p>
+    </dialog>
+
+    <!-- Level menu -->
+    <dialog class="weapon-menu level-menu" id="level-menu" aria-labelledby="level-menu-title">
+      <h2 id="level-menu-title">Choose a level</h2>
+      <div class="lv-grid" id="lv-grid"></div>
+      <p class="wm-hint"><kbd>Esc</kbd> closes it</p>
     </dialog>
 
     <!-- How to play -->

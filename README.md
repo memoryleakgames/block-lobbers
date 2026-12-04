@@ -27,6 +27,13 @@ and can be changed in the middle of a game.
 - If the ground under a player is blown away, they fall, and a long fall hurts.
 - High shots make the camera zoom out so you can follow them.
 
+### Levels
+Pick a level on the start screen (or Random): Rolling Hills, Big Mountain, Canyon, Islands,
+Underground Caves (dig your way out!), Castle Siege, The Great Wall, Candy Land and
+Cheese Moon (low gravity).
+
+Characters talk back in speech bubbles when they get hit, dodge a shot, fall or win.
+
 ### Weapons
 | Weapon | Ammo | What it does |
 | --- | --- | --- |
@@ -44,6 +51,13 @@ and can be changed in the middle of a game.
 | Firework | 1 | Curves toward the other player after its peak (30) |
 | Air Drop | 2 | Throw a flare; a plane drops 3 bombs there (18 each) |
 | Disco Ball | 1 | Drops from the sky and fires lasers; no aiming (4 per laser) |
+
+**Super weapons** (one of each per game) end the round on the spot:
+
+| Weapon | What it does |
+| --- | --- |
+| Giant Rubber Duck | Falls on the other player and squashes the whole map flat. **You win!** |
+| Nuke | Blows up the whole world. **Everybody loses!** |
 
 Player names and character picks are saved only in your browser.
 

@@ -38,9 +38,78 @@
 
   const savedNames = store.get("lobbers.names", ["", ""]);
   nameInputs.forEach((input, i) => (input.value = savedNames[i] || ""));
-  const savedTerrain = store.get("lobbers.terrain", "random");
-  const terrainRadio = document.querySelector(`input[name="terrain"][value="${savedTerrain}"]`);
-  if (terrainRadio) terrainRadio.checked = true;
+  // Level choice: "random" or a level id. Pictures are made on first use (they take a moment).
+  let level = store.get("lobbers.terrain", "random");
+  if (level !== "random" && !(level in L.THEMES)) level = "random";
+  const levelMenu = $("level-menu");
+
+  function randomPicture() {
+    const cv = document.createElement("canvas");
+    cv.width = 288;
+    cv.height = 162;
+    const c = cv.getContext("2d");
+    const colors = ["#3b82f6", "#f97316", "#4ade80", "#facc15", "#f472b6", "#a78bfa"];
+    for (let y = 0; y < 162; y += 18) {
+      for (let x = 0; x < 288; x += 18) {
+        c.fillStyle = colors[(x / 18 + y / 18) % colors.length];
+        c.globalAlpha = 0.35;
+        c.fillRect(x, y, 18, 18);
+      }
+    }
+    c.globalAlpha = 1;
+    c.font = "900 110px system-ui, sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.lineWidth = 10;
+    c.strokeStyle = "#0f172a";
+    c.strokeText("?", 144, 86);
+    c.fillStyle = "#ffffff";
+    c.fillText("?", 144, 86);
+    return cv.toDataURL();
+  }
+  const levelPicture = (id) => (id === "random" ? randomPicture() : L.levelPreview(id));
+  const levelInfo = (id) =>
+    id === "random" ? { name: "Random", desc: "A surprise level every game." } : L.THEMES[id];
+
+  function showLevel() {
+    const info = levelInfo(level);
+    $("level-thumb").src = levelPicture(level);
+    $("level-name").textContent = info.name;
+    $("level-desc").textContent = info.desc;
+    $("level-btn").setAttribute("aria-label", `Level: ${info.name}. Click to change.`);
+  }
+
+  let levelItems = null;
+  function openLevelMenu() {
+    if (!levelItems) {
+      levelItems = ["random", ...Object.keys(L.THEMES)].map((id) => {
+        const info = levelInfo(id);
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "lv-item";
+        b.dataset.level = id;
+        b.innerHTML = `<img src="${levelPicture(id)}" alt=""><span class="lv-name">${info.name}</span><span class="lv-desc">${info.desc}</span>`;
+        b.addEventListener("click", () => {
+          level = id;
+          store.set("lobbers.terrain", level);
+          showLevel();
+          levelMenu.close();
+        });
+        $("lv-grid").appendChild(b);
+        return b;
+      });
+    }
+    levelItems.forEach((b) => b.classList.toggle("selected", b.dataset.level === level));
+    levelMenu.showModal();
+    levelItems.find((b) => b.dataset.level === level).focus();
+  }
+  levelMenu.addEventListener("click", (e) => {
+    if (e.target === levelMenu) levelMenu.close();
+  });
+  // Afterwards focus "Next", so pressing Enter moves on to character select.
+  levelMenu.addEventListener("close", () => $("start-form").querySelector('button[type="submit"]').focus());
+  $("level-btn").addEventListener("click", openLevelMenu);
+  showLevel();
 
   const charScreen = $("char-screen");
   const weaponMenu = $("weapon-menu");
@@ -50,7 +119,7 @@
   const menuItems = L.WEAPONS.map((w, i) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "wm-item";
+    b.className = w.super ? "wm-item super" : "wm-item";
     b.innerHTML =
       `<img src="${L.weaponIcon(w.id)}" alt="">` +
       `<span class="wm-name">${w.name}</span><span class="wm-ammo"></span>` +
@@ -196,7 +265,10 @@
     const [a, b] = result.players;
     let title;
     let detail;
-    if (!result.winner) {
+    if (result.title) {
+      title = result.title; // a super weapon ended the round
+      detail = result.detail;
+    } else if (!result.winner) {
       title = "It's a draw!";
       detail = "Both players ran out of life at the same time.";
     } else {
@@ -229,13 +301,13 @@
   function toCharSelect() {
     sound.unlock();
     store.set("lobbers.names", nameInputs.map((input) => input.value.trim()));
-    store.set("lobbers.terrain", document.querySelector('input[name="terrain"]:checked').value);
+    store.set("lobbers.terrain", level);
     showCharSelect();
   }
 
   function startGame() {
     sound.unlock();
-    const terrain = document.querySelector('input[name="terrain"]:checked').value;
+    const terrain = level;
     if (!charScreen.hidden) {
       chars = chosenChars();
       store.set("lobbers.chars", chars);
@@ -314,7 +386,7 @@
   });
 
   window.addEventListener("keydown", (e) => {
-    if (help.open) return; // the dialog handles its own keys (Esc closes it)
+    if (help.open || levelMenu.open) return; // dialogs handle their own keys (Esc closes them)
     if (weaponMenu.open) {
       if (e.key === "w" || e.key === "W") weaponMenu.close();
       return;
