@@ -1321,3 +1321,10 @@ body.touch .wm-hint {
 .overlay {
   overflow: auto;
 }
+
+/* ---------- MemoryLeak Games arcade link ---------- */
+/* The studio's floating "back to the arcade" button (brand/arcade-bar.js) only shows on the
+   title screen, so it never covers the controls during play or the buttons on other screens. */
+body:has(#title-screen[hidden]) .ml-arcade {
+  display: none;
+}
