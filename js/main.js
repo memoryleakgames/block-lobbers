@@ -502,6 +502,10 @@
     });
   });
 
+  // iPhone only lets audio start from certain events (touchend/click more reliably than pointerdown),
+  // so unlock sound on all of them; it's cheap once the sound is running.
+  for (const ev of ["touchend", "click", "pointerup"]) document.addEventListener(ev, () => sound.unlock(), true);
+
   window.addEventListener("keydown", (e) => {
     if (help.open || levelMenu.open) return; // dialogs handle their own keys (Esc closes them)
     if (weaponMenu.open) {
