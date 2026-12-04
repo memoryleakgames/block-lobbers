@@ -2,9 +2,9 @@
 First test of a claude code project in github
 
 ## Block Lobbers
-A turn-based two-player artillery game for kids. Each player stands on one side
-of a blocky landscape and takes turns lobbing rocks, bouncers and bombs at the
-other. The ground breaks apart where shots land.
+A turn-based two-player artillery game for kids. Each player picks a silly character,
+stands on one side of a blocky landscape and takes turns lobbing things at the other.
+The ground breaks apart where shots land.
 
 ### How to play
 | Key | Action |
@@ -13,7 +13,8 @@ other. The ground breaks apart where shots land.
 | ← or ↓ | Aim lower (smaller angle) |
 | + / − (number pad or main keyboard) | More / less power |
 | Shift (hold) | Change in small steps |
-| 1 2 3 or Tab | Choose weapon |
+| PgUp / PgDn or Tab | Previous / next weapon |
+| W (or click the weapon) | Open the weapon menu |
 | Space | Fire |
 | M | Sound on/off |
 
@@ -23,11 +24,28 @@ and can be changed in the middle of a game.
 
 - Each player has **100 life**. Take turns until someone runs out.
 - A closer hit does more damage. A direct hit does the most.
-- **Rock**: unlimited, up to 20 damage. **Bouncer**: 10 shots, bounces once, up to 25 damage.
-  **Bomb**: 5 shots, big blast, up to 35 damage.
 - If the ground under a player is blown away, they fall, and a long fall hurts.
+- High shots make the camera zoom out so you can follow them.
 
-Player names are typed on the start screen and saved only in your browser.
+### Weapons
+| Weapon | Ammo | What it does |
+| --- | --- | --- |
+| Rock | ∞ | Simple and reliable, up to 20 damage |
+| Bouncer | 10 | Bounces once, then explodes (25) |
+| Bomb | 5 | Big blast, big crater (35) |
+| Triple Shot | 6 | Three small rocks in a spread (12 each) |
+| Cluster Bomb | 4 | Bursts into 4 bomblets when it lands |
+| Sky Rain | 4 | Splits into 5 drops at the top of its arc (9 each) |
+| Roller | 5 | Lands, rolls along the ground, then explodes (28) |
+| Digger | 5 | Drills into the ground, then explodes (28) |
+| Timer Grenade | 5 | Bounces around, explodes after 3 seconds (30) |
+| Arrow | 6 | Flies dead straight; power doesn't matter (22) |
+| Big Boulder | 3 | Low damage (18), giant crater |
+| Firework | 1 | Curves toward the other player after its peak (30) |
+| Air Drop | 2 | Throw a flare; a plane drops 3 bombs there (18 each) |
+| Disco Ball | 1 | Drops from the sky and fires lasers; no aiming (4 per laser) |
+
+Player names and character picks are saved only in your browser.
 
 ## Stack
 Plain static HTML, CSS, and JavaScript. There's no build step and nothing to install.

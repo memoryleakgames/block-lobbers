@@ -5,12 +5,15 @@
 
   const L = (window.Lobbers = window.Lobbers || {});
 
-  // The playfield is 960x540 pixels, built from 6x6 pixel blocks.
-  const W = 960;
-  const H = 540;
+  // The playfield is 1152x648 pixels, built from 6x6 pixel blocks.
+  const W = 1152;
+  const H = 648;
   const CELL = 6;
-  const GW = W / CELL; // 160 columns
-  const GH = H / CELL; // 90 rows
+  const GW = W / CELL; // 192 columns
+  const GH = H / CELL; // 108 rows
+  // Terrain shapes are designed on a 160x90 grid and scaled to the real one.
+  const SX = GW / 160;
+  const SY = GH / 90;
 
   const T = {
     AIR: 0,
@@ -75,18 +78,19 @@
       Math.sin(x * 0.05 + p[0]) +
       0.6 * Math.sin(x * 0.11 + p[1]) +
       0.3 * Math.sin(x * 0.23 + p[2]);
-    const peak = GW / 2 + rand(-8, 8);
+    const peak = 80 + rand(-8, 8);
     const sea = 75;
     const islands = [
       { c: rand(22, 36), hw: rand(18, 23), top: rand(44, 52) },
-      { c: GW - rand(22, 36), hw: rand(18, 23), top: rand(44, 52) },
+      { c: 160 - rand(22, 36), hw: rand(18, 23), top: rand(44, 52) },
     ];
     if (Math.random() < 0.6) {
       islands.push({ c: rand(72, 88), hw: rand(6, 10), top: rand(56, 61) });
     }
 
     const h = [];
-    for (let x = 0; x < GW; x++) {
+    for (let gx = 0; gx < GW; gx++) {
+      const x = gx / SX; // position on the 160-wide design grid
       let v;
       if (id === "hills") {
         v =
@@ -97,7 +101,7 @@
       } else if (id === "mountain") {
         v = 64 + 2.2 * wobble(x) - 40 * Math.exp(-(((x - peak) / 19) ** 2));
       } else if (id === "canyon") {
-        v = 38 + 1.8 * wobble(x) + 38 * Math.exp(-(((x - GW / 2) / 24) ** 2));
+        v = 38 + 1.8 * wobble(x) + 38 * Math.exp(-(((x - 80) / 24) ** 2));
       } else {
         // islands
         v = sea + Math.sin(x * 0.2 + p[0]);
@@ -109,7 +113,7 @@
           }
         }
       }
-      h.push(Math.max(12, Math.min(GH - 6, Math.round(v))));
+      h.push(Math.round(Math.max(12, Math.min(84, v)) * SY));
     }
     return h;
   }
@@ -123,7 +127,7 @@
     constructor(id) {
       this.id = id;
       this.theme = THEMES[id];
-      this.waterRow = this.theme.waterRow || 0;
+      this.waterRow = this.theme.waterRow ? Math.round(this.theme.waterRow * SY) : 0;
       this.waterY = this.waterRow * CELL; // 0 means "no water"
       this.grid = new Uint8Array(GW * GH);
       this.noise = new Float32Array(GW * GH); // fixed per-block shading
@@ -145,11 +149,11 @@
     pickType(x, y, depth, top, dirtDepth) {
       switch (this.id) {
         case "mountain":
-          if (top < 32 && depth < 2) return T.SNOW;
+          if (top < 32 * SY && depth < 2) return T.SNOW;
           return depth === 0 ? T.GRASS : depth < dirtDepth ? T.DIRT : T.STONE;
         case "canyon":
           if (depth < 1) return T.CLAY_LIGHT;
-          if (depth > 16 && y > 70) return T.STONE;
+          if (depth > 16 * SY && y > 70 * SY) return T.STONE;
           return Math.floor(y / 3) % 2 ? T.CLAY : T.CLAY_LIGHT; // rock layers
         case "islands":
           if (top >= this.waterRow - 4) return depth < 3 ? T.SAND : T.STONE;

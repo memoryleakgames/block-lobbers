@@ -1,30 +1,22 @@
-// Game logic and drawing: turns, aiming, projectiles, explosions, damage.
+// Game logic and drawing: turns, aiming, projectiles, weapons, explosions,
+// damage, camera and rendering.
 (function () {
   "use strict";
 
   const L = window.Lobbers;
-  const { W, H, CELL, GW, BASE, THEMES, Terrain } = L;
+  const { W, H, CELL, GW, BASE, THEMES, Terrain, WEAPONS, drawSprite, drawDiscoBall, drawCharacter, getCharacter } = L;
 
   const GRAVITY = 320; // pixels per second squared
   const MAX_SPEED = 640; // launch speed at 100 power
   const MAX_LIFE = 100;
   const STEP = 1 / 120; // fixed physics time step
 
-  // crater = terrain removed (px), radius = damage reach (px), damage = max damage at the center.
-  const WEAPONS = [
-    { id: "rock", name: "Rock", ammo: Infinity, crater: 20, radius: 30, damage: 20, bounces: 0, size: 1 },
-    { id: "bouncer", name: "Bouncer", ammo: 10, crater: 28, radius: 42, damage: 25, bounces: 1, size: 2 },
-    { id: "bomb", name: "Bomb", ammo: 5, crater: 46, radius: 62, damage: 35, bounces: 0, size: 3 },
-  ];
-
-  const STYLES = [
-    { shirt: "#3b82f6", shirtDark: "#1e4fd0", hair: "#5b3a1e", pants: "#26314a", path: "rgba(191,219,254,0.75)" },
-    { shirt: "#f97316", shirtDark: "#c2410c", hair: "#c8902f", pants: "#3f2a1d", path: "rgba(254,215,170,0.8)" },
-  ];
-  const SKIN = "#f2c28b";
   const HALF_W = 11; // character hitbox half-width
   const BODY_H = 54; // character height
   const SHOULDER = 30; // height of the throwing arm above the feet
+
+  const MIN_ZOOM = 0.4; // how far the camera may zoom out to follow a high shot
+  const TOP_MARGIN = 90; // keep shots below the top HUD
 
   // Keyboard controls, by physical key (event.code).
   // "+" / "-" on the main keyboard also work, for laptops without a number pad.
@@ -39,35 +31,45 @@
     Minus: "powerDown",
   };
 
+  const PATH_COLORS = ["rgba(191,219,254,0.8)", "rgba(254,215,170,0.85)"];
+  const TEAM_COLORS = ["#3b82f6", "#f97316"];
+  const RAINBOW = ["#f87171", "#fb923c", "#facc15", "#4ade80", "#38bdf8", "#a78bfa", "#f472b6"];
+
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
   class Game {
     constructor(canvas, overlay, sound, hooks) {
       this.canvas = canvas;
-      this.overlay = overlay;
-      this.octx = overlay.getContext("2d");
       canvas.width = W;
       canvas.height = H;
       this.ctx = canvas.getContext("2d");
+      this.overlay = overlay;
+      this.octx = overlay.getContext("2d");
       this.sound = sound;
       this.hooks = hooks;
 
-      this.bgCanvas = this.makeLayer();
-      this.terrainCanvas = this.makeLayer();
+      this.bgCanvas = this.makeLayer(W * 3, H); // far hills, wide enough for zooming out
+      this.terrainCanvas = this.makeLayer(W, H);
+      this.edgeCanvas = this.makeLayer(CELL * 2, H);
 
       this.state = "title"; // title | aiming | flying | resolving | over
       this.players = [];
       this.cur = 0;
-      this.proj = null;
+      this.projs = []; // everything in flight
+      this.specials = []; // air-drop plane, disco ball
+      this.beams = []; // disco laser beams (drawn briefly)
       this.particles = [];
       this.texts = [];
       this.flashes = [];
       this.shake = 0;
       this.time = 0;
-      this.keys = new Map(); // held arrow key -> seconds held
+      this.cam = { z: 1 };
+      this.keys = new Map(); // held aim key (event.code) -> seconds held
       this.fine = false; // Shift held for fine adjustment
       this.assist = 0; // aim assist level 0-3 (how much of the flight path to show)
+      this.terrainVersion = 0;
 
       this.setupMap("hills");
 
@@ -77,10 +79,10 @@
       requestAnimationFrame(this.frame);
     }
 
-    makeLayer() {
+    makeLayer(w, h) {
       const c = document.createElement("canvas");
-      c.width = W;
-      c.height = H;
+      c.width = w;
+      c.height = h;
       return c;
     }
 
@@ -90,19 +92,20 @@
       this.terrain = new Terrain(id);
       this.theme = THEMES[id];
       this.terrainDirty = true;
-      this.terrainVersion = (this.terrainVersion || 0) + 1;
+      this.terrainVersion += 1;
       this.renderBackground();
       this.makeClouds();
+      this.cam.z = 1;
     }
 
-    newGame(names, choice) {
+    newGame(names, choice, chars) {
       const ids = Object.keys(THEMES);
       const id = choice in THEMES ? choice : ids[Math.floor(Math.random() * ids.length)];
       this.setupMap(id);
       this.players = [0, 1].map((i) => ({
         i,
         name: names[i],
-        style: STYLES[i],
+        char: chars[i],
         x: 0,
         y: 0,
         life: MAX_LIFE,
@@ -121,7 +124,9 @@
         winT: 0,
       }));
       this.placePlayers();
-      this.proj = null;
+      this.projs = [];
+      this.specials = [];
+      this.beams = [];
       this.particles = [];
       this.texts = [];
       this.flashes = [];
@@ -141,7 +146,7 @@
           cx = Math.floor(frac * GW);
           const row = t.surfaceRow(cx);
           if (t.waterRow && row >= t.waterRow - 3) continue; // not in the water
-          if (row < 18) continue; // leave room above the head
+          if (row < 22) continue; // leave room above the head
           break;
         }
         const row = t.surfaceRow(cx);
@@ -150,6 +155,7 @@
         p.y = row * CELL;
       }
       this.terrainDirty = true;
+      this.terrainVersion += 1;
     }
 
     startTurn() {
@@ -169,11 +175,9 @@
       if (this.state === "title" || this.state === "over") return false;
       const k = e.key;
       const action = ACTIONS[e.code];
-      if (action || k === " " || k === "Tab") {
-        if (this.state !== "aiming") return true;
-      } else if (this.state !== "aiming") {
-        return false;
-      }
+      const weaponKey = k === "PageUp" || k === "PageDown" || k === "Tab";
+      if (!action && k !== " " && !weaponKey) return false;
+      if (this.state !== "aiming") return true;
       if (action) {
         if (!this.keys.has(e.code)) {
           this.keys.set(e.code, 0);
@@ -185,23 +189,8 @@
         if (!e.repeat) this.fire();
         return true;
       }
-      if (k === "1" || k === "2" || k === "3") {
-        this.selectWeapon(Number(k) - 1);
-        return true;
-      }
-      if (k === "Tab") {
-        const p = this.players[this.cur];
-        const dir = e.shiftKey ? -1 : 1;
-        for (let n = 1; n <= WEAPONS.length; n++) {
-          const w = (p.weapon + dir * n + WEAPONS.length * 2) % WEAPONS.length;
-          if (p.ammo[w] > 0) {
-            this.selectWeapon(w);
-            break;
-          }
-        }
-        return true;
-      }
-      return false;
+      this.cycleWeapon(k === "PageUp" || (k === "Tab" && e.shiftKey) ? -1 : 1);
+      return true;
     }
 
     keyUp(e) {
@@ -224,11 +213,26 @@
       if (Math.round(p.angle) * 1000 + Math.round(p.power) !== before) this.sound.tick();
     }
 
+    // Next weapon that still has ammo (dir = 1) or previous one (dir = -1).
+    cycleWeapon(dir) {
+      const p = this.players[this.cur];
+      const n = WEAPONS.length;
+      for (let k = 1; k <= n; k++) {
+        const w = (p.weapon + dir * k + n * 2) % n;
+        if (p.ammo[w] > 0) {
+          this.selectWeapon(w);
+          return;
+        }
+      }
+    }
+
+    // Public: also called by the clickable weapon menu.
     selectWeapon(w) {
+      if (this.state !== "aiming") return;
       const p = this.players[this.cur];
       if (p.ammo[w] <= 0) {
         this.sound.empty();
-        this.hooks.onAnnounce(`No ${WEAPONS[w].name}s left.`);
+        this.hooks.onAnnounce(`No ${WEAPONS[w].name} left.`);
         return;
       }
       if (p.weapon !== w) {
@@ -236,6 +240,41 @@
         this.sound.select();
         this.hooks.onAnnounce(`${WEAPONS[w].name} selected.`);
       }
+    }
+
+    // ---------- Firing ----------
+
+    // Direction in screen terms: 0 = right, 90 = up, 180 = left.
+    screenAngle(pl) {
+      return pl.i === 0 ? Math.round(pl.angle) : 180 - Math.round(pl.angle);
+    }
+
+    // A new projectile leaving player p's hand. Has no side effects, so the aim
+    // preview can use it too. offset = extra degrees (for the triple shot spread).
+    makeProj(p, w, offset, main) {
+      const a = ((this.screenAngle(p) + offset) * Math.PI) / 180;
+      const speed = w.fixedSpeed || (Math.round(p.power) / 100) * MAX_SPEED;
+      const foe = this.players[1 - p.i];
+      return {
+        x: p.x + Math.cos(a) * 20,
+        y: p.y - SHOULDER - Math.sin(a) * 20,
+        vx: Math.cos(a) * speed,
+        vy: -Math.sin(a) * speed,
+        w,
+        kind: w.kind,
+        blast: w.blast,
+        sprite: w.sprite || w.id,
+        shooter: p,
+        leftShooter: false,
+        gScale: w.gScale === undefined ? 1 : w.gScale,
+        bounces: w.bounces || 0,
+        target: foe ? { x: foe.x, y: foe.y - BODY_H / 2 } : null,
+        age: 0,
+        steps: 0,
+        trail: [],
+        main,
+        path: main ? [[p.x, p.y - SHOULDER]] : null,
+      };
     }
 
     fire() {
@@ -246,70 +285,106 @@
         return;
       }
       p.ammo[p.weapon] -= 1;
-      const sx = p.x;
-      const sy = p.y - SHOULDER;
-      this.proj = {
-        ...this.launchState(p),
-        w,
-        shooter: p,
-        bounces: w.bounces,
-        leftShooter: false,
+      this.projs = [];
+      this.specials = [];
+      if (w.kind === "disco") {
+        this.specials.push({ type: "disco", shooter: p, w, phase: "down", t: 0, x: W / 2, y: -60, spin: 0, fired: 0, next: 0 });
+        this.sound.disco();
+      } else if (w.kind === "triple") {
+        for (const off of [-5, 0, 5]) this.projs.push(this.makeProj(p, w, off, off === 0));
+        this.sound.fire();
+      } else {
+        this.projs.push(this.makeProj(p, w, 0, true));
+        this.sound.fire();
+        if (w.kind === "firework") this.sound.whistle();
+      }
+      this.state = "flying";
+      this.keys.clear();
+    }
+
+    // A projectile made in mid-air (bomblets, rain drops, dropped bombs).
+    spawnChild(x, y, vx, vy, sprite, blast) {
+      this.projs.push({
+        x, y, vx, vy,
+        w: null,
+        kind: "impact",
+        blast,
+        sprite,
+        shooter: null,
+        leftShooter: true,
+        gScale: 1,
+        bounces: 0,
         age: 0,
         steps: 0,
         trail: [],
-        path: [[sx, sy]],
-      };
-      this.state = "flying";
-      this.keys.clear();
-      this.sound.fire();
+        main: false,
+        path: null,
+      });
     }
 
-    // Starting position and velocity of a shot. Used by both fire() and the
-    // aim preview, so the preview matches the real flight exactly.
-    launchState(p) {
-      const a = (this.screenAngle(p) * Math.PI) / 180;
-      const speed = (Math.round(p.power) / 100) * MAX_SPEED;
-      return {
-        x: p.x + Math.cos(a) * 20,
-        y: p.y - SHOULDER - Math.sin(a) * 20,
-        vx: Math.cos(a) * speed,
-        vy: -Math.sin(a) * speed,
-      };
-    }
-
-    // Simulates a shot with the same steps as updateProjectile() and returns its
-    // points up to where it would first touch ground, water, a player or leave
-    // the screen. Cached until the aim, player or terrain changes.
-    predictPath(p) {
-      const spots = this.players.map((pl) => `${pl.x},${Math.round(pl.y)}`).join("|");
-      const key = `${p.i}|${Math.round(p.angle)}|${Math.round(p.power)}|${this.terrainVersion}|${spots}`;
-      if (this.prediction && this.prediction.key === key) return this.prediction;
-      const t = this.terrain;
-      const q = this.launchState(p);
-      const pts = [[q.x, q.y]];
-      let leftShooter = false;
-      let done = false;
-      for (let step = 0; step < 15 / STEP && !done; step++) {
-        q.vy += GRAVITY * STEP;
-        const n = Math.max(1, Math.ceil((Math.hypot(q.vx, q.vy) * STEP) / 2));
-        for (let s = 0; s < n; s++) {
-          const nx = q.x + (q.vx * STEP) / n;
-          const ny = q.y + (q.vy * STEP) / n;
-          if (nx < -60 || nx > W + 60) done = true;
-          else if (t.waterY && ny >= t.waterY) done = true;
-          else if (this.players.some((pl) => (pl !== p || leftShooter) && this.hitsPlayer(pl, nx, ny))) done = true;
-          else if (t.solidAt(nx, ny)) done = true;
-          if (done) {
-            pts.push([nx, ny]);
-            break;
-          }
-          q.x = nx;
-          q.y = ny;
-          if (!leftShooter && Math.hypot(q.x - p.x, q.y - (p.y - 28)) > 40) leftShooter = true;
+    // Changes velocity for one step: gravity, plus steering for the firework.
+    advance(q, dt) {
+      if (q.kind === "firework") {
+        if (!q.pastApex && q.vy >= 0) q.pastApex = true;
+        if (q.pastApex && q.target) {
+          const cur = Math.atan2(q.vy, q.vx);
+          const want = Math.atan2(q.target.y - q.y, q.target.x - q.x);
+          let d = want - cur;
+          while (d > Math.PI) d -= Math.PI * 2;
+          while (d < -Math.PI) d += Math.PI * 2;
+          const a = cur + clamp(d, -2.2 * dt, 2.2 * dt);
+          const sp = Math.max(280, Math.hypot(q.vx, q.vy));
+          q.vx = Math.cos(a) * sp;
+          q.vy = Math.sin(a) * sp;
+          return;
         }
-        if (!done) pts.push([q.x, q.y]);
       }
-      // Running distance along the path, used to show only part of it.
+      q.vy += GRAVITY * q.gScale * dt;
+    }
+
+    // Moves a projectile through one physics step in small sub-steps.
+    // Returns null if nothing was hit, or { type, x, y, pl } for what it hit.
+    // Used by real shots and by the aim preview, so the two always agree.
+    flyStep(q, dt) {
+      const t = this.terrain;
+      this.advance(q, dt);
+      const n = Math.max(1, Math.ceil((Math.hypot(q.vx, q.vy) * dt) / 2));
+      for (let s = 0; s < n; s++) {
+        const nx = q.x + (q.vx * dt) / n;
+        const ny = q.y + (q.vy * dt) / n;
+        if (nx < -60 || nx > W + 60 || ny > H + 60 || ny < -3000) return { type: "out", x: nx, y: ny };
+        if (t.waterY && ny >= t.waterY) return { type: "water", x: nx, y: t.waterY };
+        for (const pl of this.players) {
+          if (pl === q.shooter && !q.leftShooter) continue;
+          if (this.hitsPlayer(pl, nx, ny)) return { type: "player", x: nx, y: ny, pl };
+        }
+        if (t.solidAt(nx, ny)) return { type: "terrain", x: nx, y: ny };
+        q.x = nx;
+        q.y = ny;
+        if (q.shooter && !q.leftShooter && Math.hypot(q.x - q.shooter.x, q.y - (q.shooter.y - 28)) > 40) {
+          q.leftShooter = true;
+        }
+      }
+      return null;
+    }
+
+    // Simulates the current player's shot up to where it first touches something.
+    // Cached until the aim, weapon, players or terrain change.
+    predictPath(p) {
+      const w = WEAPONS[p.weapon];
+      const spots = this.players.map((pl) => `${pl.x},${Math.round(pl.y)}`).join("|");
+      const key = `${p.i}|${w.id}|${Math.round(p.angle)}|${Math.round(p.power)}|${this.terrainVersion}|${spots}`;
+      if (this.prediction && this.prediction.key === key) return this.prediction;
+      const q = this.makeProj(p, w, 0, false);
+      const pts = [[q.x, q.y]];
+      for (let step = 0; step < 15 / STEP; step++) {
+        const hit = this.flyStep(q, STEP);
+        if (hit) {
+          pts.push([hit.x, hit.y]);
+          break;
+        }
+        pts.push([q.x, q.y]);
+      }
       const dist = [0];
       for (let i = 1; i < pts.length; i++) {
         dist.push(dist[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
@@ -349,9 +424,16 @@
 
     step(dt) {
       this.time += dt;
-      if (this.state === "flying" && this.proj) this.updateProjectile(dt);
+      if (this.state === "flying") {
+        for (const p of [...this.projs]) if (!p.dead) this.updateProj(p, dt);
+        this.projs = this.projs.filter((p) => !p.dead);
+        for (const s of [...this.specials]) this.updateSpecial(s, dt);
+        this.specials = this.specials.filter((s) => !s.done);
+        if (!this.projs.length && !this.specials.length) this.beginResolve(1.1);
+      }
       this.updatePlayers(dt);
       this.updateEffects(dt);
+      this.updateCamera(dt);
 
       if (this.state === "resolving") {
         this.resolveT += dt;
@@ -376,60 +458,225 @@
       }
     }
 
-    updateProjectile(dt) {
-      const p = this.proj;
-      const t = this.terrain;
+    // ---------- Projectiles ----------
+
+    updateProj(p, dt) {
       p.age += dt;
-      p.vy += GRAVITY * dt;
-      const n = Math.max(1, Math.ceil((Math.hypot(p.vx, p.vy) * dt) / 2));
+      if (p.rolling) return this.updateRoller(p, dt);
+      if (p.digging) return this.updateDigger(p, dt);
 
-      for (let s = 0; s < n; s++) {
-        const nx = p.x + (p.vx * dt) / n;
-        const ny = p.y + (p.vy * dt) / n;
-
-        if (nx < -60 || nx > W + 60) return this.endShot(nx, ny, "miss");
-        if (t.waterY && ny >= t.waterY) return this.endShot(nx, t.waterY, "splash");
-
-        for (const pl of this.players) {
-          if (pl === p.shooter && !p.leftShooter) continue;
-          if (this.hitsPlayer(pl, nx, ny)) return this.explode(nx, ny, p.w, pl);
+      if (p.kind === "grenade") {
+        const left = Math.ceil(p.w.fuse - p.age);
+        if (left !== p.lastTick) {
+          p.lastTick = left;
+          this.sound.tickTock();
         }
-
-        if (t.solidAt(nx, ny)) {
-          if (p.bounces > 0) {
-            const nrm = t.normalAt(nx, ny);
-            const dot = p.vx * nrm.x + p.vy * nrm.y;
-            if (dot < 0) {
-              p.vx -= 2 * dot * nrm.x;
-              p.vy -= 2 * dot * nrm.y;
-            }
-            p.vx *= 0.62;
-            p.vy *= 0.62;
-            p.bounces -= 1;
-            this.sound.bounce();
-            this.dust(nx, ny, 6);
-            break; // stay at the last open position
-          }
-          return this.explode(nx, ny, p.w, null);
-        }
-
-        p.x = nx;
-        p.y = ny;
-        if (!p.leftShooter && Math.hypot(p.x - p.shooter.x, p.y - (p.shooter.y - 28)) > 40) {
-          p.leftShooter = true;
+        if (p.age >= p.w.fuse) return this.detonate(p, p.x, p.y, null);
+        if (p.resting) {
+          if (this.terrain.solidAt(p.x, p.y + 5)) return;
+          p.resting = false;
         }
       }
 
+      if (p.kind === "rain" && p.age > 0.15 && p.vy >= 0) return this.splitRain(p);
+
+      const hit = this.flyStep(p, dt);
       p.steps += 1;
-      if (p.steps % 2 === 0) p.path.push([p.x, p.y]);
+      if (p.main && p.steps % 2 === 0) p.path.push([p.x, p.y]);
       p.trail.push([p.x, p.y]);
       if (p.trail.length > 14) p.trail.shift();
-      if (p.age > 15) this.endShot(p.x, p.y, "miss"); // safety net
+      if (p.kind === "firework" && Math.random() < 0.6) {
+        this.particles.push({
+          kind: "spark", x: p.x, y: p.y, vx: rand(-40, 40), vy: rand(-40, 40), size: 2,
+          color: RAINBOW[Math.floor(Math.random() * RAINBOW.length)], t: 0, life: rand(0.3, 0.6),
+        });
+      }
+      if (!hit) {
+        if (p.age > 15) this.removeProj(p, "miss");
+        return;
+      }
+      this.onHit(p, hit);
     }
 
-    // Direction in screen terms: 0 = right, 90 = up, 180 = left.
-    screenAngle(pl) {
-      return pl.i === 0 ? Math.round(pl.angle) : 180 - Math.round(pl.angle);
+    onHit(p, hit) {
+      if (hit.type === "out") return this.removeProj(p, "miss");
+      if (p.kind === "airdrop") return this.callAirStrike(p, hit.x, hit.y);
+      if (hit.type === "water") return this.removeProj(p, "splash", hit.x, hit.y);
+      if (hit.type === "player") return this.detonate(p, hit.x, hit.y, hit.pl);
+
+      // Hit the ground.
+      if (p.kind === "bouncer" && p.bounces > 0) {
+        p.bounces -= 1;
+        this.bounce(p, hit, 0.62);
+        return;
+      }
+      if (p.kind === "grenade") {
+        this.bounce(p, hit, 0.5);
+        if (Math.hypot(p.vx, p.vy) < 45) {
+          p.vx = 0;
+          p.vy = 0;
+          p.resting = true;
+        }
+        return;
+      }
+      if (p.kind === "roller") {
+        p.rolling = true;
+        p.rollDir = Math.sign(p.vx) || (p.shooter && p.shooter.i === 0 ? 1 : -1);
+        p.rollT = 0;
+        p.vy = 0;
+        p.spin = 0;
+        this.sound.bounce();
+        return;
+      }
+      if (p.kind === "digger") {
+        const s = Math.hypot(p.vx, p.vy) || 1;
+        p.digging = true;
+        p.dx = p.vx / s;
+        p.dy = p.vy / s;
+        p.digDist = 0;
+        return;
+      }
+      this.detonate(p, hit.x, hit.y, null);
+    }
+
+    bounce(p, hit, damp) {
+      const n = this.terrain.normalAt(hit.x, hit.y);
+      const dot = p.vx * n.x + p.vy * n.y;
+      if (dot < 0) {
+        p.vx -= 2 * dot * n.x;
+        p.vy -= 2 * dot * n.y;
+      }
+      p.vx *= damp;
+      p.vy *= damp;
+      if (Math.hypot(p.vx, p.vy) > 60) {
+        this.sound.bounce();
+        this.dust(hit.x, hit.y, 5);
+      }
+    }
+
+    // Rolls along the surface. While rolling, p.y is the bottom of the ball.
+    updateRoller(p, dt) {
+      const t = this.terrain;
+      p.rollT += dt;
+      p.spin += p.rollDir * dt * 1.6;
+      if (p.rollT > 3) return this.detonate(p, p.x, p.y - 5, null);
+      if (!t.solidAt(p.x, p.y + 1)) {
+        p.vy += GRAVITY * dt;
+        let dy = p.vy * dt;
+        while (dy > 0) {
+          if (t.solidAt(p.x, p.y + 1)) {
+            p.vy = 0;
+            break;
+          }
+          p.y += Math.min(1, dy);
+          dy -= 1;
+        }
+      } else {
+        p.vy = 0;
+      }
+      const nx = p.x + p.rollDir * 140 * dt;
+      if (t.solidAt(nx, p.y - 1)) {
+        let up = 0;
+        while (up <= 10 && t.solidAt(nx, p.y - 1 - up)) up++;
+        if (up > 10) return this.detonate(p, p.x, p.y - 5, null); // hit a wall
+        p.y -= up;
+      }
+      p.x = nx;
+      if (p.x < -20 || p.x > W + 20 || p.y > H + 20) return this.removeProj(p, "miss");
+      if (t.waterY && p.y >= t.waterY) return this.removeProj(p, "splash", p.x, t.waterY);
+      for (const pl of this.players) {
+        if (pl === p.shooter && p.rollT < 0.4) continue;
+        if (this.hitsPlayer(pl, p.x, p.y - 5)) return this.detonate(p, p.x, p.y - 5, pl);
+      }
+      if (p.main && Math.random() < 0.3) p.path.push([p.x, p.y - 5]);
+    }
+
+    // Drills through the ground in a straight line, then explodes.
+    updateDigger(p, dt) {
+      const t = this.terrain;
+      const dist = 200 * dt;
+      const n = Math.ceil(dist / 2);
+      for (let i = 0; i < n; i++) {
+        p.x += (p.dx * dist) / n;
+        p.y += (p.dy * dist) / n;
+        p.digDist += dist / n;
+        for (const pl of this.players) {
+          if (this.hitsPlayer(pl, p.x, p.y)) return this.detonate(p, p.x, p.y, pl);
+        }
+        if (p.x < 0 || p.x > W || p.y >= H - CELL * 2 || p.digDist >= 80) {
+          return this.detonate(p, p.x, p.y, null);
+        }
+      }
+      const removed = t.carve(p.x, p.y, 7);
+      if (removed.length) {
+        this.terrainDirty = true;
+        this.terrainVersion += 1;
+        this.sound.dig();
+        const b = removed[0];
+        this.particles.push({
+          kind: "debris", x: b.x, y: b.y, vx: rand(-60, 60), vy: rand(-140, -60),
+          size: 3, color: BASE[b.t], t: 0, life: rand(0.5, 0.9),
+        });
+      }
+      if (p.main && Math.random() < 0.5) p.path.push([p.x, p.y]);
+    }
+
+    splitRain(p) {
+      this.finishProj(p, p.x, p.y);
+      for (const dvx of [-90, -45, 0, 45, 90]) {
+        this.spawnChild(p.x, p.y, p.vx + dvx, p.vy, "drop", p.blast);
+      }
+      this.sound.pop();
+    }
+
+    callAirStrike(p, x, y) {
+      this.finishProj(p, x, y);
+      for (let n = 0; n < 14; n++) {
+        this.particles.push({
+          kind: "smoke", x: x + rand(-4, 4), y: y - 4, vx: rand(-10, 10), vy: rand(-90, -40),
+          size: rand(5, 9), color: "#ef4444", t: 0, life: rand(1, 1.8),
+        });
+      }
+      const tx = clamp(x, 40, W - 40);
+      this.specials.push({ type: "plane", x: -110, y: 120, dir: 1, blast: p.blast, drops: [tx - 55, tx, tx + 55], dropped: 0, t: 0 });
+      this.sound.plane();
+    }
+
+    // Ends a projectile and, for the player's main shot, keeps its path to draw next turn.
+    finishProj(p, x, y) {
+      p.dead = true;
+      if (p.main && p.path) {
+        p.path.push([x, y]);
+        p.shooter.lastPath = p.path;
+      }
+    }
+
+    removeProj(p, why, x = p.x, y = p.y) {
+      this.finishProj(p, x, y);
+      if (why === "splash") {
+        this.sound.splash();
+        for (let n = 0; n < 20; n++) {
+          this.particles.push({
+            kind: "splash", x: x + rand(-6, 6), y, vx: rand(-70, 70), vy: rand(-220, -90),
+            size: Math.random() < 0.5 ? 3 : 4, t: 0, life: rand(0.6, 1.1),
+          });
+        }
+        if (p.main) this.texts.push({ x, y: y - 20, text: "Splash!", color: "#e0f2fe", t: 0 });
+      } else if (p.main) {
+        this.texts.push({ x: clamp(x, 40, W - 40), y: clamp(y, 100, H - 60), text: "Missed!", color: "#e2e8f0", t: 0 });
+      }
+    }
+
+    detonate(p, x, y, direct) {
+      this.finishProj(p, x, y);
+      this.explode(x, y, p.blast, direct);
+      if (p.kind === "cluster") {
+        for (let n = 0; n < 4; n++) {
+          this.spawnChild(p.x, p.y - 4, rand(-150, 150), rand(-290, -170), "bomblet", p.w.sub);
+        }
+        this.sound.pop();
+      }
+      if (p.kind === "firework") this.sound.crackle();
     }
 
     hitsPlayer(pl, x, y) {
@@ -443,111 +690,140 @@
       return Math.hypot(dx, dy);
     }
 
-    saveShotPath(x, y) {
-      const p = this.proj;
-      if (!p) return;
-      p.path.push([x, y]);
-      p.shooter.lastPath = p.path;
-      this.proj = null;
-    }
-
-    explode(x, y, w, direct) {
-      this.saveShotPath(x, y);
-
-      const removed = this.terrain.carve(x, y, w.crater);
+    explode(x, y, b, direct) {
+      const removed = this.terrain.carve(x, y, b.crater);
       this.terrainDirty = true;
       this.terrainVersion += 1;
 
       // Flying block debris.
-      const count = Math.min(removed.length, 30 + w.size * 25);
+      const count = Math.min(removed.length, 30 + b.size * 25);
       for (let n = 0; n < count; n++) {
-        const b = removed[Math.floor(Math.random() * removed.length)];
-        const ang = Math.atan2(b.y - y, b.x - x) + rand(-0.4, 0.4);
-        const sp = rand(80, 220) * (0.7 + w.size * 0.2);
+        const blk = removed[Math.floor(Math.random() * removed.length)];
+        const ang = Math.atan2(blk.y - y, blk.x - x) + rand(-0.4, 0.4);
+        const sp = rand(80, 220) * (0.7 + b.size * 0.2);
         this.particles.push({
-          kind: "debris",
-          x: b.x,
-          y: b.y,
-          vx: Math.cos(ang) * sp,
-          vy: Math.sin(ang) * sp - rand(60, 160),
-          size: Math.random() < 0.5 ? 4 : 3,
-          color: BASE[b.t],
-          t: 0,
-          life: rand(0.9, 1.6),
+          kind: "debris", x: blk.x, y: blk.y,
+          vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - rand(60, 160),
+          size: Math.random() < 0.5 ? 4 : 3, color: BASE[blk.t], t: 0, life: rand(0.9, 1.6),
         });
       }
-      for (let n = 0; n < 6 + w.size * 4; n++) {
+      for (let n = 0; n < 6 + b.size * 4; n++) {
         this.particles.push({
-          kind: "smoke",
-          x: x + rand(-w.crater, w.crater) * 0.5,
-          y: y + rand(-w.crater, w.crater) * 0.5,
-          vx: rand(-20, 20),
-          vy: rand(-50, -15),
-          size: rand(6, 12),
-          t: 0,
-          life: rand(0.8, 1.5),
+          kind: "smoke", x: x + rand(-b.crater, b.crater) * 0.5, y: y + rand(-b.crater, b.crater) * 0.5,
+          vx: rand(-20, 20), vy: rand(-50, -15), size: rand(6, 12), t: 0, life: rand(0.8, 1.5),
         });
       }
-      for (let n = 0; n < 10 + w.size * 6; n++) {
+      const sparks = b.colorful ? 60 : 10 + b.size * 6;
+      for (let n = 0; n < sparks; n++) {
         const ang = rand(0, Math.PI * 2);
-        const sp = rand(120, 300);
+        const sp = b.colorful ? rand(120, 380) : rand(120, 300);
         this.particles.push({
-          kind: "spark",
-          x,
-          y,
-          vx: Math.cos(ang) * sp,
-          vy: Math.sin(ang) * sp,
-          size: 2,
-          t: 0,
-          life: rand(0.2, 0.45),
+          kind: "spark", x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, size: b.colorful ? 3 : 2,
+          color: b.colorful ? RAINBOW[n % RAINBOW.length] : null, t: 0, life: b.colorful ? rand(0.5, 0.9) : rand(0.2, 0.45),
         });
       }
-      this.flashes.push({ x, y, r: w.radius, t: 0, dur: 0.4 });
-      this.shake = Math.max(this.shake, 3 + w.size * 3);
-      this.sound.explode(w.size);
+      this.flashes.push({ x, y, r: b.radius, t: 0, dur: 0.4 });
+      this.shake = Math.max(this.shake, 3 + b.size * 3);
+      this.sound.explode(b.size);
 
       // Damage: full at the center (or on a direct hit), less the farther away.
       for (const pl of this.players) {
         const d = pl === direct ? 0 : this.distToPlayer(pl, x, y);
-        if (d < w.radius) {
-          const dmg = Math.round(w.damage * (1 - d / w.radius));
+        if (d < b.radius) {
+          const dmg = Math.round(b.damage * (1 - d / b.radius));
           if (dmg > 0) this.damage(pl, dmg, pl === direct ? "Direct hit!" : "");
         }
       }
-      this.beginResolve(1.3);
-    }
-
-    endShot(x, y, kind) {
-      this.saveShotPath(x, y);
-      if (kind === "splash") {
-        this.sound.splash();
-        for (let n = 0; n < 24; n++) {
-          this.particles.push({
-            kind: "splash",
-            x: x + rand(-6, 6),
-            y,
-            vx: rand(-70, 70),
-            vy: rand(-220, -90),
-            size: Math.random() < 0.5 ? 3 : 4,
-            t: 0,
-            life: rand(0.6, 1.1),
-          });
-        }
-        this.texts.push({ x, y: y - 20, text: "Splash!", color: "#e0f2fe", t: 0 });
-      } else {
-        const tx = clamp(x, 40, W - 40);
-        this.texts.push({ x: tx, y: clamp(y, 60, H - 60), text: "Missed!", color: "#e2e8f0", t: 0 });
-      }
-      this.beginResolve(kind === "splash" ? 1.0 : 0.7);
     }
 
     damage(pl, dmg, label) {
       pl.life = Math.max(0, pl.life - dmg);
       pl.hurtT = 0.6;
-      this.texts.push({ x: pl.x, y: pl.y - 70, text: `-${dmg}`, color: "#ff6b6b", t: 0, big: true });
-      if (label) this.texts.push({ x: pl.x, y: pl.y - 92, text: label, color: "#fde047", t: 0 });
+      this.texts.push({ x: pl.x + rand(-6, 6), y: pl.y - 74, text: `-${dmg}`, color: "#ff6b6b", t: 0, big: true });
+      if (label) this.texts.push({ x: pl.x, y: pl.y - 96, text: label, color: "#fde047", t: 0 });
       this.sound.hurt();
       this.hooks.onAnnounce(`${pl.name} loses ${dmg} life. ${pl.life} left.`);
+    }
+
+    // ---------- Specials: air-drop plane and disco ball ----------
+
+    updateSpecial(s, dt) {
+      s.t += dt;
+      if (s.type === "plane") {
+        s.x += s.dir * 340 * dt;
+        while (s.dropped < s.drops.length && s.x >= s.drops[s.dropped]) {
+          this.spawnChild(s.drops[s.dropped], s.y + 14, 0, 30, "dropbomb", s.blast);
+          s.dropped += 1;
+          this.sound.drop();
+        }
+        if (s.dropped >= s.drops.length && s.x > W + 120) s.done = true;
+        return;
+      }
+
+      // Disco ball: lowers on a string, fires lasers, then rises away.
+      s.spin += dt * 3;
+      const partyY = H * 0.3;
+      if (s.phase === "down") {
+        s.y = -60 + (partyY + 60) * ease(s.t / 1.0);
+        if (s.t >= 1) {
+          s.phase = "party";
+          s.t = 0;
+        }
+      } else if (s.phase === "party") {
+        s.next -= dt;
+        while (s.next <= 0 && s.fired < 22) {
+          this.fireLaser(s);
+          s.fired += 1;
+          s.next += 0.11;
+        }
+        if (s.fired >= 22 && s.t > 2.8) {
+          s.phase = "up";
+          s.t = 0;
+        }
+      } else {
+        s.y = partyY - (partyY + 80) * ease(s.t / 0.8);
+        if (s.t >= 0.8) s.done = true;
+      }
+    }
+
+    // One laser from the disco ball. Every 4th one aims at the other player;
+    // the rest go in random downward directions. The player who fired is never hit.
+    fireLaser(s) {
+      const t = this.terrain;
+      const foe = this.players[1 - s.shooter.i];
+      const ang =
+        s.fired % 4 === 1
+          ? Math.atan2(foe.y - BODY_H / 2 - s.y, foe.x - s.x) + rand(-0.04, 0.04)
+          : rand(0.12, 0.88) * Math.PI;
+      const dx = Math.cos(ang);
+      const dy = Math.sin(ang);
+      let x = s.x + dx * 18;
+      let y = s.y + dy * 18;
+      let hitPl = null;
+      for (let d = 0; d < 1800; d += 3) {
+        x += dx * 3;
+        y += dy * 3;
+        if (x < -20 || x > W + 20 || y > H) break;
+        if (t.waterY && y >= t.waterY) break;
+        hitPl = this.players.find((pl) => pl !== s.shooter && this.hitsPlayer(pl, x, y));
+        if (hitPl || t.solidAt(x, y)) break;
+      }
+      const color = RAINBOW[s.fired % RAINBOW.length];
+      this.beams.push({ x1: s.x, y1: s.y, x2: x, y2: y, color, t: 0 });
+      this.sound.laser();
+      if (hitPl) {
+        this.damage(hitPl, s.w.blast.damage, "");
+      } else if (t.solidAt(x, y)) {
+        if (t.carve(x, y, s.w.blast.crater).length) {
+          this.terrainDirty = true;
+          this.terrainVersion += 1;
+        }
+      }
+      for (let n = 0; n < 6; n++) {
+        this.particles.push({
+          kind: "spark", x, y, vx: rand(-120, 120), vy: rand(-140, 40), size: 2, color, t: 0, life: rand(0.2, 0.4),
+        });
+      }
     }
 
     beginResolve(wait) {
@@ -579,7 +855,7 @@
       }
     }
 
-    // ---------- Characters and effects ----------
+    // ---------- Characters, effects and camera ----------
 
     supported(pl) {
       const t = this.terrain;
@@ -623,31 +899,17 @@
     dust(x, y, n) {
       for (let i = 0; i < n; i++) {
         this.particles.push({
-          kind: "smoke",
-          x: x + rand(-10, 10),
-          y: y - 2,
-          vx: rand(-40, 40),
-          vy: rand(-40, -10),
-          size: rand(3, 6),
-          t: 0,
-          life: rand(0.4, 0.7),
+          kind: "smoke", x: x + rand(-10, 10), y: y - 2, vx: rand(-40, 40), vy: rand(-40, -10),
+          size: rand(3, 6), t: 0, life: rand(0.4, 0.7),
         });
       }
     }
 
     spawnConfetti() {
-      const colors = ["#f87171", "#facc15", "#4ade80", "#60a5fa", "#c084fc", "#fb923c"];
       this.particles.push({
-        kind: "confetti",
-        x: rand(0, W),
-        y: -10,
-        vx: rand(-20, 20),
-        vy: rand(60, 120),
-        size: Math.random() < 0.5 ? 4 : 5,
-        color: colors[Math.floor(Math.random() * colors.length)],
-        phase: rand(0, 6.3),
-        t: 0,
-        life: 6,
+        kind: "confetti", x: rand(0, W), y: -10, vx: rand(-20, 20), vy: rand(60, 120),
+        size: Math.random() < 0.5 ? 4 : 5, color: RAINBOW[Math.floor(Math.random() * RAINBOW.length)],
+        phase: rand(0, 6.3), t: 0, life: 7,
       });
     }
 
@@ -680,60 +942,72 @@
         }
       }
       this.particles = this.particles.filter((p) => p.t < p.life);
-      if (this.particles.length > 600) this.particles.splice(0, this.particles.length - 600);
+      if (this.particles.length > 700) this.particles.splice(0, this.particles.length - 700);
 
       for (const f of this.flashes) f.t += dt;
       this.flashes = this.flashes.filter((f) => f.t < f.dur);
+      for (const b of this.beams) b.t += dt;
+      this.beams = this.beams.filter((b) => b.t < 0.22);
       for (const tx of this.texts) tx.t += dt;
       this.texts = this.texts.filter((tx) => tx.t < 1.4);
       this.shake = Math.max(0, this.shake - dt * 30);
     }
 
+    // Zooms out (keeping the ground at the bottom) when a shot will go above the
+    // top of the screen, then eases back in.
+    updateCamera(dt) {
+      let top = Infinity;
+      if (this.state === "flying") {
+        for (const p of this.projs) {
+          let y = p.y;
+          // Look ahead to the top of the arc so the zoom starts early and smoothly.
+          if (!p.rolling && !p.digging && !p.resting && p.vy < 0 && p.gScale > 0 && p.kind !== "firework") {
+            y = p.y - (p.vy * p.vy) / (2 * GRAVITY * p.gScale);
+          }
+          top = Math.min(top, y - 20);
+        }
+        for (const s of this.specials) {
+          if (s.type === "plane" || s.phase !== "up") top = Math.min(top, s.y - 30);
+        }
+      }
+      let target = 1;
+      if (top < TOP_MARGIN) target = clamp((H - TOP_MARGIN) / (H - top), MIN_ZOOM, 1);
+      const rate = target < this.cam.z ? 6 : 2.5;
+      this.cam.z += (target - this.cam.z) * (1 - Math.exp(-dt * rate));
+    }
+
     // ---------- Drawing ----------
 
     renderBackground() {
-      const c = this.bgCanvas.getContext("2d");
       const th = this.theme;
-      const sky = c.createLinearGradient(0, 0, 0, H);
-      sky.addColorStop(0, th.sky[0]);
-      sky.addColorStop(1, th.sky[1]);
-      c.fillStyle = sky;
-      c.fillRect(0, 0, W, H);
+      this.sky = this.ctx.createLinearGradient(0, 0, 0, H);
+      this.sky.addColorStop(0, th.sky[0]);
+      this.sky.addColorStop(1, th.sky[1]);
 
-      // Blocky sun with a soft glow.
-      const [sx, sy] = th.sun;
-      const glow = c.createRadialGradient(sx, sy, 10, sx, sy, 110);
-      glow.addColorStop(0, "rgba(255,248,200,0.75)");
-      glow.addColorStop(1, "rgba(255,248,200,0)");
-      c.fillStyle = glow;
-      c.fillRect(sx - 110, sy - 110, 220, 220);
-      c.fillStyle = "#fff6c2";
-      c.fillRect(sx - 18, sy - 18, 36, 36);
-      c.fillStyle = "#fffbe6";
-      c.fillRect(sx - 18, sy - 18, 36, 6);
-
-      // Two layers of distant blocky hills.
+      // Two layers of distant blocky hills, three screens wide (x from -W to 2W).
+      const c = this.bgCanvas.getContext("2d");
+      c.clearRect(0, 0, W * 3, H);
       const block = 8;
+      const sy = H / 540;
       for (let layer = 0; layer < 2; layer++) {
         const p1 = rand(0, 6.3);
         const p2 = rand(0, 6.3);
-        const base = this.terrain.id === "mountain" ? 250 + layer * 50 : 270 + layer * 45;
-        const amp = this.terrain.id === "mountain" ? 70 : 34;
-        c.fillStyle = th.far[layer];
-        for (let x = 0; x < W; x += block) {
+        const base = (this.terrain.id === "mountain" ? 250 + layer * 50 : 270 + layer * 45) * sy;
+        const amp = (this.terrain.id === "mountain" ? 70 : 34) * sy;
+        for (let x = 0; x < W * 3; x += block) {
           let h = base - amp * Math.abs(Math.sin(x * 0.006 + p1)) - 14 * Math.sin(x * 0.021 + p2);
           h = Math.round(h / block) * block;
+          c.fillStyle = th.far[layer];
           c.fillRect(x, h, block, H - h);
           c.fillStyle = "rgba(255,255,255,0.18)";
           c.fillRect(x, h, block, 2);
-          c.fillStyle = th.far[layer];
         }
       }
     }
 
     makeClouds() {
       this.clouds = [];
-      for (let n = 0; n < 6; n++) {
+      for (let n = 0; n < 7; n++) {
         const cols = 4 + Math.floor(Math.random() * 5);
         const blocks = [];
         for (let x = 0; x < cols; x++) {
@@ -742,14 +1016,14 @@
           blocks.push([x, 1]);
         }
         this.clouds.push({
-          x: rand(-100, W),
-          y: rand(30, 170),
-          speed: rand(4, 12),
-          w: cols * 12,
-          blocks,
-          alpha: rand(0.65, 0.9),
+          x: rand(-100, W), y: rand(110, 230), speed: rand(4, 12), w: cols * 12, blocks, alpha: rand(0.65, 0.9),
         });
       }
+    }
+
+    // Camera transform: world -> canvas. Zoom z keeps the bottom-center fixed.
+    camOffset(z, sx, sy) {
+      return [(W / 2) * (1 - z) + sx, H * (1 - z) + sy];
     }
 
     render() {
@@ -757,31 +1031,59 @@
       if (this.terrainDirty) {
         this.terrain.render(this.terrainCanvas.getContext("2d"));
         this.terrainDirty = false;
+        // Outermost block columns, darkened, used to fill past the map edges.
+        const e = this.edgeCanvas.getContext("2d");
+        e.globalCompositeOperation = "source-over";
+        e.clearRect(0, 0, CELL * 2, H);
+        e.drawImage(this.terrainCanvas, 0, 0, CELL, H, 0, 0, CELL, H);
+        e.drawImage(this.terrainCanvas, W - CELL, 0, CELL, H, CELL, 0, CELL, H);
+        e.globalCompositeOperation = "source-atop";
+        e.fillStyle = "rgba(10,14,30,0.35)";
+        e.fillRect(0, 0, CELL * 2, H);
       }
-      c.imageSmoothingEnabled = false;
-      c.fillStyle = this.theme.sky[1];
-      c.fillRect(0, 0, W, H);
+      const z = this.cam.z;
       const sx = this.shake > 0 ? Math.round(rand(-1, 1) * this.shake) : 0;
       const sy = this.shake > 0 ? Math.round(rand(-1, 1) * this.shake) : 0;
-      c.save();
-      c.translate(sx, sy);
-      c.drawImage(this.bgCanvas, 0, 0);
+      const [ox, oy] = this.camOffset(z, sx, sy);
+
+      // Sky, sun and clouds stay put on screen.
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.imageSmoothingEnabled = false;
+      c.fillStyle = this.sky;
+      c.fillRect(0, 0, W, H);
+      this.drawSun(c);
       this.drawClouds(c);
+
+      // Everything else is in the world and zooms with the camera.
+      c.setTransform(z, 0, 0, z, ox, oy);
+      c.imageSmoothingEnabled = z < 0.999;
+      c.drawImage(this.bgCanvas, -W, 0);
+      c.imageSmoothingEnabled = false;
+      if (z < 0.999) {
+        // Past the map edges, stretch the outermost blocks and shade them, so a
+        // zoomed-out view shows ground (out of play) instead of empty sky.
+        c.drawImage(this.edgeCanvas, 0, 0, CELL, H, -W, 0, W, H);
+        c.drawImage(this.edgeCanvas, CELL, 0, CELL, H, W, 0, W, H);
+      }
       c.drawImage(this.terrainCanvas, 0, 0);
       this.players.forEach((pl) => this.drawPlayer(c, pl));
-      if (this.proj) this.drawProjectile(c);
+      for (const p of this.projs) this.drawProj(c, p);
+      for (const s of this.specials) this.drawSpecial(c, s);
       this.drawParticles(c, false);
       this.drawFlashes(c);
       if (this.terrain.waterY) this.drawWater(c);
       this.drawParticles(c, true);
-      if (this.proj && this.proj.y < 0) this.drawOffscreenMarker(c);
-      c.restore();
-      this.renderOverlay(sx, sy);
+
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      for (const p of this.projs) {
+        if (oy + p.y * z < 0) this.drawOffscreenMarker(c, ox + p.x * z);
+      }
+      this.renderOverlay(z, ox, oy);
     }
 
     // Smooth (non-pixel) layer at full screen resolution: name tags, aim line,
-    // last shot's path and floating numbers stay crisp at any size.
-    renderOverlay(sx, sy) {
+    // last shot's path, lasers and floating numbers stay crisp at any size.
+    renderOverlay(z, ox, oy) {
       const o = this.overlay;
       const dpr = window.devicePixelRatio || 1;
       const w = Math.round(o.clientWidth * dpr);
@@ -795,13 +1097,29 @@
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.clearRect(0, 0, w, h);
       const k = w / W;
-      c.setTransform(k, 0, 0, k, sx * k, sy * k);
+      c.setTransform(k * z, 0, 0, k * z, k * ox, k * oy);
       if (this.state === "aiming") {
         this.drawLastPath(c);
         this.drawAim(c);
       }
+      this.drawBeams(c);
       this.players.forEach((pl) => this.drawNameTag(c, pl));
+      this.drawGrenadeTimers(c);
       this.drawTexts(c);
+    }
+
+    drawSun(c) {
+      const sx = (this.theme.sun[0] * W) / 960;
+      const sy = (this.theme.sun[1] * H) / 540 + 40;
+      const glow = c.createRadialGradient(sx, sy, 10, sx, sy, 120);
+      glow.addColorStop(0, "rgba(255,248,200,0.75)");
+      glow.addColorStop(1, "rgba(255,248,200,0)");
+      c.fillStyle = glow;
+      c.fillRect(sx - 120, sy - 120, 240, 240);
+      c.fillStyle = "#fff6c2";
+      c.fillRect(sx - 20, sy - 20, 40, 40);
+      c.fillStyle = "#fffbe6";
+      c.fillRect(sx - 20, sy - 20, 40, 6);
     }
 
     drawClouds(c) {
@@ -824,11 +1142,10 @@
       c.lineJoin = "round";
       c.lineCap = "round";
       c.setLineDash([8, 7]);
-      c.strokeStyle = p.style.path;
+      c.strokeStyle = PATH_COLORS[p.i];
       c.beginPath();
       p.lastPath.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
       c.stroke();
-      // Small ring where it landed.
       const [ex, ey] = p.lastPath[p.lastPath.length - 1];
       c.setLineDash([]);
       c.beginPath();
@@ -845,11 +1162,8 @@
 
     // Blocky character, drawn at 2x so each "pixel" is 2x2.
     drawPlayer(c, pl) {
-      const s = pl.style;
       const face = this.screenAngle(pl) <= 90 ? 1 : -1;
       const flash = pl.hurtT > 0 && Math.floor(pl.hurtT * 20) % 2 === 0;
-      const col = (v) => (flash ? "#ffffff" : v);
-
       if (!pl.falling) {
         c.fillStyle = "rgba(0,0,0,0.22)";
         c.fillRect(Math.round(pl.x) - 13, Math.round(pl.y) - 2, 26, 3);
@@ -857,34 +1171,7 @@
       c.save();
       c.translate(Math.round(pl.x), this.playerY(pl));
       c.scale(2, 2);
-      // Legs and shoes.
-      c.fillStyle = col(s.pants);
-      c.fillRect(-5, -9, 4, 9);
-      c.fillRect(1, -9, 4, 9);
-      c.fillStyle = col("#2b2b2b");
-      c.fillRect(-5, -2, 4, 2);
-      c.fillRect(1, -2, 4, 2);
-      // Body.
-      c.fillStyle = col(s.shirt);
-      c.fillRect(-6, -18, 12, 10);
-      c.fillStyle = col(s.shirtDark);
-      c.fillRect(face > 0 ? -6 : 4, -18, 2, 10);
-      c.fillRect(-6, -10, 12, 2);
-      // Head, hair and eye.
-      c.fillStyle = col(SKIN);
-      c.fillRect(-5, -27, 10, 9);
-      c.fillStyle = col(s.hair);
-      c.fillRect(-5, -28, 10, 3);
-      c.fillRect(face > 0 ? -5 : 2, -26, 3, 5);
-      c.fillStyle = col("#1b1b1b");
-      c.fillRect(face > 0 ? 1 : -3, -23, 2, 2);
-      // Throwing arm points where the player is aiming.
-      c.translate(0, -15);
-      c.rotate((-this.screenAngle(pl) * Math.PI) / 180);
-      c.fillStyle = col(s.shirtDark);
-      c.fillRect(0, -1.5, 8, 3);
-      c.fillStyle = col(SKIN);
-      c.fillRect(7, -1.5, 3, 3);
+      drawCharacter(c, pl.char, pl.i, face, this.screenAngle(pl), flash);
       c.restore();
     }
 
@@ -895,10 +1182,10 @@
       const tw = c.measureText(pl.name).width;
       const w = tw + 26;
       const bx = x - w / 2;
-      const by = y - BODY_H - 30;
+      const by = y - getCharacter(pl.char).top * 2 - 30;
       c.fillStyle = "rgba(12,18,34,0.8)";
       this.roundRect(c, bx, by, w, 20, 6);
-      c.fillStyle = pl.style.shirt;
+      c.fillStyle = TEAM_COLORS[pl.i];
       this.roundRect(c, bx + 7, by + 6, 8, 8, 2);
       c.fillStyle = "#ffffff";
       c.textBaseline = "middle";
@@ -937,11 +1224,10 @@
     // whose length grows with power; levels 1-3 show 30%, 60% or 90% of the whole flight.
     drawAim(c) {
       const p = this.players[this.cur];
+      if (WEAPONS[p.weapon].noAim) return;
       const path = this.predictPath(p);
       const len =
-        this.assist === 0
-          ? Math.min(path.total, 30 + p.power * 0.9)
-          : path.total * [0, 0.3, 0.6, 0.9][this.assist];
+        this.assist === 0 ? Math.min(path.total, 30 + p.power * 0.9) : path.total * [0, 0.3, 0.6, 0.9][this.assist];
       if (len <= 0) return;
       c.save();
       c.lineCap = "round";
@@ -950,7 +1236,6 @@
       c.moveTo(path.pts[0][0], path.pts[0][1]);
       for (let i = 1; i < path.pts.length; i++) {
         if (path.dist[i] >= len) {
-          // Stop partway along this segment.
           const k = (len - path.dist[i - 1]) / (path.dist[i] - path.dist[i - 1]);
           const [ax, ay] = path.pts[i - 1];
           const [bx, by] = path.pts[i];
@@ -968,41 +1253,94 @@
       c.restore();
     }
 
-    drawProjectile(c) {
-      const p = this.proj;
-      p.trail.forEach(([x, y], i) => {
-        c.globalAlpha = (i / p.trail.length) * 0.5;
-        c.fillStyle = "#ffffff";
-        c.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
-      });
-      c.globalAlpha = 1;
-      const x = Math.round(p.x);
-      const y = Math.round(p.y);
-      if (p.w.id === "rock") {
-        c.fillStyle = "#4b5059";
-        c.fillRect(x - 4, y - 4, 8, 8);
-        c.fillStyle = "#8a8f98";
-        c.fillRect(x - 3, y - 3, 6, 6);
-        c.fillStyle = "#c4c8cf";
-        c.fillRect(x - 3, y - 3, 2, 2);
-      } else if (p.w.id === "bouncer") {
-        c.fillStyle = "#166534";
-        c.fillRect(x - 4, y - 4, 8, 8);
-        c.fillStyle = "#4ade80";
-        c.fillRect(x - 3, y - 3, 6, 6);
-        c.fillStyle = "#dcfce7";
-        c.fillRect(x - 3, y - 3, 2, 2);
+    drawProj(c, p) {
+      if (!p.rolling && !p.digging) {
+        p.trail.forEach(([x, y], i) => {
+          c.globalAlpha = (i / p.trail.length) * 0.5;
+          c.fillStyle = "#ffffff";
+          c.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
+        });
+        c.globalAlpha = 1;
+      }
+      if (p.rolling) {
+        drawSprite(c, "roller", p.x, p.y - 6, p.spin, 0);
       } else {
-        c.fillStyle = "#0f172a";
-        c.fillRect(x - 5, y - 5, 10, 10);
-        c.fillStyle = "#334155";
-        c.fillRect(x - 4, y - 4, 8, 8);
-        c.fillStyle = "#94a3b8";
-        c.fillRect(x - 4, y - 4, 2, 2);
-        c.fillStyle = "#78350f";
-        c.fillRect(x, y - 8, 2, 3);
-        c.fillStyle = Math.floor(this.time * 20) % 2 ? "#fde047" : "#f97316";
-        c.fillRect(x, y - 10, 2, 2);
+        const spin = p.kind === "roller" ? p.age : this.time;
+        drawSprite(c, p.sprite, p.x, p.y, spin, Math.atan2(p.vy, p.vx));
+      }
+    }
+
+    drawSpecial(c, s) {
+      if (s.type === "plane") {
+        const x = Math.round(s.x);
+        const y = Math.round(s.y);
+        const R = (dx, dy, w, h, col) => {
+          c.fillStyle = col;
+          c.fillRect(x + dx, y + dy, w, h);
+        };
+        R(-26, -16, 7, 12, "#ef4444"); // tail fin
+        R(-26, -5, 50, 11, "#e5e7eb");
+        R(-26, 3, 50, 3, "#cbd5e1");
+        R(6, -10, 10, 5, "#38bdf8");
+        R(-8, -2, 22, 4, "#94a3b8");
+        R(24, -4, 4, 9, "#ef4444");
+        R(28, Math.floor(s.t * 30) % 2 ? -12 : -2, 2, 14, "#334155");
+        return;
+      }
+      // Disco ball on a string, plus colored party lights.
+      c.fillStyle = "#cbd5e1";
+      c.fillRect(Math.round(s.x) - 1, -400, 2, Math.round(s.y) + 400 - 14);
+      const glow = c.createRadialGradient(s.x, s.y, 4, s.x, s.y, 60);
+      glow.addColorStop(0, "rgba(255,255,255,0.55)");
+      glow.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = glow;
+      c.fillRect(s.x - 60, s.y - 60, 120, 120);
+      drawDiscoBall(c, Math.round(s.x), Math.round(s.y), s.spin, 4);
+      if (s.phase === "party") {
+        for (let i = 0; i < 6; i++) {
+          const a = this.time * 1.3 + i * 1.05;
+          c.fillStyle = RAINBOW[i];
+          c.globalAlpha = 0.1;
+          c.beginPath();
+          c.arc(W / 2 + Math.cos(a) * W * 0.38, H * 0.62 + Math.sin(a * 1.7) * H * 0.2, 110, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.globalAlpha = 1;
+      }
+    }
+
+    drawBeams(c) {
+      c.save();
+      c.lineCap = "round";
+      for (const b of this.beams) {
+        const a = 1 - b.t / 0.22;
+        c.globalAlpha = a * 0.55;
+        c.strokeStyle = b.color;
+        c.lineWidth = 6;
+        c.beginPath();
+        c.moveTo(b.x1, b.y1);
+        c.lineTo(b.x2, b.y2);
+        c.stroke();
+        c.globalAlpha = a;
+        c.strokeStyle = "#ffffff";
+        c.lineWidth = 1.5;
+        c.stroke();
+      }
+      c.restore();
+    }
+
+    drawGrenadeTimers(c) {
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.font = "900 16px 'Segoe UI', system-ui, sans-serif";
+      for (const p of this.projs) {
+        if (p.kind !== "grenade") continue;
+        const n = String(Math.max(1, Math.ceil(p.w.fuse - p.age)));
+        c.lineWidth = 4;
+        c.strokeStyle = "rgba(15,23,42,0.85)";
+        c.strokeText(n, p.x, p.y - 18);
+        c.fillStyle = "#fde047";
+        c.fillText(n, p.x, p.y - 18);
       }
     }
 
@@ -1022,12 +1360,12 @@
           c.fillRect(x, y + s - 1, s, 1);
         } else if (p.kind === "smoke") {
           c.globalAlpha = 0.45 * (1 - k);
-          c.fillStyle = "#5b5b66";
+          c.fillStyle = p.color || "#5b5b66";
           c.fillRect(x - s / 2, y - s / 2, s, s);
         } else if (p.kind === "spark") {
           c.globalAlpha = 1 - k;
-          c.fillStyle = k < 0.4 ? "#fff7cc" : "#fb923c";
-          c.fillRect(x, y, 2, 2);
+          c.fillStyle = p.color || (k < 0.4 ? "#fff7cc" : "#fb923c");
+          c.fillRect(x, y, s, s);
         } else if (p.kind === "splash") {
           c.globalAlpha = 1 - k;
           c.fillStyle = "#bae6fd";
@@ -1058,16 +1396,16 @@
     drawWater(c) {
       const wy = this.terrain.waterY;
       c.fillStyle = "rgba(28,110,196,0.62)";
-      c.fillRect(0, wy, W, H - wy);
+      c.fillRect(-W, wy, W * 3, H - wy);
       c.fillStyle = "rgba(10,60,130,0.25)";
-      c.fillRect(0, wy + 30, W, H - wy - 30);
-      for (let x = 0; x < W; x += 6) {
+      c.fillRect(-W, wy + 30, W * 3, H - wy - 30);
+      for (let x = -W; x < W * 2; x += 6) {
         const off = Math.round(Math.sin(this.time * 2 + x * 0.05) * 1.5);
         c.fillStyle = "rgba(190,235,255,0.75)";
         c.fillRect(x, wy + off - 1, 6, 2);
         if ((x / 6 + Math.floor(this.time * 2)) % 23 === 0) {
           c.fillStyle = "rgba(255,255,255,0.8)";
-          c.fillRect(x, wy + 6 + ((x * 7) % 20), 4, 1);
+          c.fillRect(x, wy + 6 + (Math.abs(x * 7) % 20), 4, 1);
         }
       }
     }
@@ -1089,8 +1427,8 @@
       c.globalAlpha = 1;
     }
 
-    drawOffscreenMarker(c) {
-      const x = clamp(Math.round(this.proj.x), 8, W - 8);
+    drawOffscreenMarker(c, sx) {
+      const x = clamp(Math.round(sx), 8, W - 8);
       c.fillStyle = "rgba(12,18,34,0.75)";
       c.fillRect(x - 6, 2, 12, 10);
       c.fillStyle = "#fde047";
@@ -1100,5 +1438,5 @@
     }
   }
 
-  Object.assign(L, { Game, WEAPONS, MAX_LIFE });
+  Object.assign(L, { Game, MAX_LIFE });
 })();

@@ -251,64 +251,56 @@ kbd {
   border-color: var(--p2);
 }
 
-.weapons {
-  display: flex;
-  gap: 0.4em;
-}
-
-.weapon {
+.weapon-btn {
   display: flex;
   align-items: center;
-  gap: 0.4em;
-  min-width: 6.4em;
-  padding: 0.3em 0.5em;
-  border: 2px solid rgba(255, 255, 255, 0.14);
+  gap: 0.5em;
+  min-width: 13em;
+  padding: 0.25em 0.6em 0.25em 0.35em;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  border: 2px solid var(--accent);
   border-radius: 0.5em;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(250, 204, 21, 0.14);
+  cursor: pointer;
+}
+
+.weapon-btn:hover {
+  background: rgba(250, 204, 21, 0.24);
+}
+
+.w-icon {
+  width: 2.2em;
+  height: 2.2em;
+  image-rendering: pixelated;
+}
+
+.w-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.w-name {
   font-family: var(--mono);
   font-weight: 700;
-  transition: border-color 0.15s, background 0.15s;
 }
 
-.weapon .key {
-  font-size: 0.75em;
-}
-
-.weapon .icon {
-  width: 0.8em;
-  height: 0.8em;
-  border-radius: 2px;
-}
-
-.w-rock .icon {
-  background: #9ca3af;
-  box-shadow: inset -0.15em -0.15em 0 #4b5059;
-}
-
-.w-bouncer .icon {
-  background: #4ade80;
-  box-shadow: inset -0.15em -0.15em 0 #166534;
-}
-
-.w-bomb .icon {
-  background: #334155;
-  box-shadow: inset -0.15em -0.15em 0 #0f172a, 0 -0.2em 0 -0.1em #f97316;
-}
-
-.weapon .ammo {
+.w-ammo {
   margin-left: auto;
+  font-family: var(--mono);
+  font-weight: 700;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-.weapon.selected {
-  border-color: var(--accent);
-  background: rgba(250, 204, 21, 0.16);
+.caret {
+  font-size: 0.6em;
+  color: var(--accent);
 }
 
-.weapon.empty {
-  opacity: 0.4;
-  text-decoration: line-through;
+.stat.dim {
+  opacity: 0.35;
 }
 
 .aim {
@@ -764,4 +756,186 @@ button:focus-visible {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* ---------- Weapon menu ---------- */
+
+.weapon-menu {
+  width: min(94vw, 760px);
+  max-height: 92vh;
+  padding: 18px 22px;
+  color: var(--text);
+  background: var(--panel-solid);
+  border: 2px solid var(--panel-border);
+  border-radius: 14px;
+  box-shadow: 0 1em 3em rgba(0, 0, 0, 0.5);
+  font-size: 14px;
+}
+
+.weapon-menu::backdrop {
+  background: rgba(8, 12, 24, 0.5);
+}
+
+.weapon-menu h2 {
+  margin: 0 0 12px;
+  font-family: var(--mono);
+  font-size: 22px;
+  color: var(--accent);
+}
+
+.wm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 8px;
+}
+
+.wm-item {
+  display: grid;
+  grid-template-columns: 36px 1fr auto;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.wm-item:hover,
+.wm-item:focus-visible {
+  border-color: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.1);
+  outline: none;
+}
+
+.wm-item.selected {
+  border-color: var(--accent);
+  background: rgba(250, 204, 21, 0.16);
+}
+
+.wm-item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.wm-item img {
+  grid-row: 1 / 3;
+  width: 36px;
+  height: 36px;
+  image-rendering: pixelated;
+}
+
+.wm-name {
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
+.wm-ammo {
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.wm-desc {
+  grid-column: 2 / 4;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.wm-hint {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---------- Character select ---------- */
+
+.char-panel {
+  width: min(94%, 62em);
+}
+
+.char-title {
+  margin: 0 0 0.6em;
+  font-family: var(--mono);
+  color: var(--accent);
+}
+
+.char-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1em;
+  margin-bottom: 1em;
+}
+
+.char-col legend {
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
+.char-col.p1 legend {
+  color: var(--p1);
+}
+
+.char-col.p2 legend {
+  color: var(--p2);
+}
+
+.char-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.4em;
+}
+
+.char-card {
+  position: relative;
+  cursor: pointer;
+}
+
+.char-card input {
+  position: absolute;
+  opacity: 0;
+}
+
+.char-card span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.3em 0.2em;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0.5em;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 0.72em;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.15;
+}
+
+.char-card img {
+  width: 100%;
+  max-width: 4.2em;
+  image-rendering: pixelated;
+}
+
+.char-card span:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.char-col.p1 .char-card input:checked + span {
+  border-color: var(--p1);
+  background: rgba(59, 130, 246, 0.25);
+}
+
+.char-col.p2 .char-card input:checked + span {
+  border-color: var(--p2);
+  background: rgba(249, 115, 22, 0.25);
+}
+
+.char-card input:focus-visible + span {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
