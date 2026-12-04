@@ -1,11 +1,22 @@
-# claude-test-1
+# Block Lobbers
 
-First test of a claude code project in github
+A MemoryLeak Games title. Studio-wide rules (tech stack, look, palette, tone, git identity, brand kit)
+live in `../CLAUDE.md` and apply here too; this file only adds what is specific to this game.
+
+- Repo: `memoryleakgames/block-lobbers` (public). Live at https://memoryleakgames.com/block-lobbers/
+  via GitHub Pages from `main`, so merging to `main` publishes.
+- History: started as `thecarney/claude-test-1`, which still serves an older copy at
+  thecarney.github.io/claude-test-1 for early testers. Don't develop there.
+- Roadmap: this is the seed of "Throwback Attack" (themed arenas, nostalgia projectiles).
 
 ## Stack
 - Static HTML, CSS, and plain JavaScript: no framework, no build step, no dependencies
-- Hosting: none yet (GitHub Pages would work as-is; see Deployment)
-- TODO: list frameworks/libraries here if any are added later
+- Loads the studio's arcade link from `https://memoryleakgames.com/brand/arcade-bar.js` (corner mode,
+  bottom-left). `css/styles.css` hides it on every screen except the title screen so it never covers
+  the touch controls; keep it that way if screens change.
+- Link previews: `social/card.png` (1200x630), rendered from `social/card.html` with headless Edge
+  (command in that file's header) using the gameplay frame `social/gameplay.jpg`. Re-render it when
+  the game's look changes.
 
 ## Commands
 - Run locally: open `index.html` in a browser, or serve the folder with
@@ -30,6 +41,7 @@ rocks, bombs, fireworks and more at each other across destructible blocky terrai
 - `js/main.js` - DOM wiring: start screen, character select, HUD, weapon/level menus, keyboard, touch and
   mouse controls, fullscreen, end screen
 - `manifest.webmanifest`, `icons/` - lets phones add the game to the home screen (opens full screen, landscape)
+- `social/` - link-preview card source, gameplay frame and rendered image
 - `sample-data/` - fake/demo data only (see Data rules)
 
 Scripts are classic (non-module) scripts sharing a `window.Lobbers` namespace, so
@@ -89,8 +101,10 @@ audio, terrain, weapons, characters, game, main.
 - Use made-up sample data in `sample-data/` for development and demos.
 
 ## Deployment
-- If published with GitHub Pages, the site is PUBLIC even though the repo is private.
-  Don't deploy anything that shouldn't be public.
+- The repo and the game are both public. Merging a pull request into `main` publishes it to
+  memoryleakgames.com/block-lobbers/ within a minute or two; ask the owner before merging.
+- After a deploy, check the live page with a cache-busting query (e.g. `?v=2`): browsers and
+  GitHub's CDN cache CSS and JS for about 10 minutes.
 
 ## Conventions
 - Prefer plain, well-documented, industry-standard approaches over clever ones.
@@ -99,7 +113,5 @@ audio, terrain, weapons, characters, game, main.
 - The owner works on a Windows PC; keep local scripts cross-platform or provide a PowerShell version.
 
 ## Notes for Claude
-- If this file still has [PLACEHOLDERS], this repo was just created from the
-  project-starter template: fill them in from the owner's first message.
-- Read this file at the start of every session and keep it up to date
+- Read this file and `../CLAUDE.md` at the start of every session, and keep this one up to date
   when the stack, commands, or layout change.
