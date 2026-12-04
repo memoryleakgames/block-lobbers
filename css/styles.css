@@ -1247,14 +1247,30 @@ body:not(.touch) .touch-controls {
   font-size: 56px;
 }
 
-@media (orientation: portrait) and (pointer: coarse) {
-  .rotate-hint {
-    display: grid;
-  }
+/* Set by main.js when a touch screen is taller than it is wide. Measured in
+   JavaScript (not a CSS orientation query), so it updates reliably after turning,
+   including in iPhone home-screen apps. */
+body.portrait .rotate-hint {
+  display: grid;
+}
 
-  .page {
-    visibility: hidden;
-  }
+body.portrait .page {
+  visibility: hidden;
+}
+
+.rotate-hint p {
+  margin: 0;
+}
+
+.rotate-tip {
+  max-width: 30em;
+  font: 400 15px/1.4 var(--sans);
+  color: var(--muted);
+}
+
+.rotate-hint .btn-secondary {
+  justify-self: center;
+  font-size: 15px;
 }
 
 /* Touch screens: a more compact bottom bar so it fits between the on-screen buttons. */
