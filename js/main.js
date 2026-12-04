@@ -29,6 +29,32 @@
   document.body.classList.toggle("touch", coarse.matches);
   window.addEventListener("touchstart", () => document.body.classList.add("touch"), { once: true, passive: true });
 
+  // Phones held upright get a "turn sideways" message. Checked by measuring the
+  // window (and re-checked shortly after a turn, because some phones report the
+  // new size late). "Play anyway" hides the message until the page is reloaded.
+  let playAnyway = false;
+  function checkOrientation() {
+    const touch = document.body.classList.contains("touch");
+    const vv = window.visualViewport;
+    const w = vv ? vv.width : window.innerWidth;
+    const h = vv ? vv.height : window.innerHeight;
+    document.body.classList.toggle("portrait", touch && !playAnyway && h > w * 1.1);
+  }
+  const recheck = () => {
+    checkOrientation();
+    setTimeout(checkOrientation, 250);
+    setTimeout(checkOrientation, 800);
+  };
+  window.addEventListener("resize", recheck);
+  window.addEventListener("orientationchange", recheck);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", recheck);
+  window.addEventListener("touchstart", recheck, { once: true, passive: true });
+  document.getElementById("play-anyway").addEventListener("click", () => {
+    playAnyway = true;
+    checkOrientation();
+  });
+  checkOrientation();
+
   const sound = new L.Sound();
   sound.setMuted(store.get("lobbers.muted", false));
 
