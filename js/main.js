@@ -403,6 +403,11 @@
     muteBtn.blur();
   });
 
+  // Bottom-bar link back to memoryleakgames.com. Leaving ends the game, so ask first.
+  $("arcade-btn").addEventListener("click", (e) => {
+    if (!window.confirm("Leave this game and go back to the MemoryLeak Games arcade?")) e.preventDefault();
+  });
+
   // Aim assist level (0-3), saved in this browser.
   const assistRadios = [...document.querySelectorAll('input[name="assist"]')];
   function setAssist(level) {

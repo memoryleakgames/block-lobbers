@@ -13,7 +13,11 @@ live in `../CLAUDE.md` and apply here too; this file only adds what is specific 
 - Static HTML, CSS, and plain JavaScript: no framework, no build step, no dependencies
 - Loads the studio's arcade link from `https://memoryleakgames.com/brand/arcade-bar.js` (corner mode,
   bottom-left). `css/styles.css` hides it on every screen except the title screen so it never covers
-  the touch controls; keep it that way if screens change.
+  buttons. During a game, the small arcade icon in the top-middle card (`#arcade-btn`) takes over; it
+  asks before leaving. The bottom bar has no room for it on phones (it would sit under FIRE).
+- Loads the studio's iPhone "add to home screen" tip (`brand/home-screen-tip.js`).
+- Short screens (`@media (max-height: 430px)`, i.e. phones sideways in Safari): the start, character and
+  end menus switch to flatter layouts. Check every menu at 700x260 after layout changes.
 - Link previews: `social/card.png` (1200x630), rendered from `social/card.html` with headless Edge
   (command in that file's header) using the gameplay frame `social/gameplay.jpg`. Re-render it when
   the game's look changes.

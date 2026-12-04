@@ -1322,9 +1322,137 @@ body.touch .wm-hint {
   overflow: auto;
 }
 
+/* ---------- Short screens: start, character and end menus ---------- */
+/* Phones held sideways in Safari keep the address bar, which can leave as little as
+   ~260px of height for a 16:9 game. The menus switch to wider, flatter layouts so the
+   main button stays on screen. */
+@media (max-height: 430px) {
+  /* Centered with auto margins rather than place-items, so a menu taller than the
+     screen scrolls from its top instead of being cut off above. */
+  .overlay {
+    place-items: initial;
+  }
+
+  .overlay > .panel {
+    margin: auto;
+  }
+
+  .panel {
+    padding: 0.8em 1.2em 0.7em;
+  }
+
+  /* Start screen: title across the top, players and level side by side. */
+  #start-form {
+    width: min(96%, 64em);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1.2em;
+    align-items: start;
+  }
+
+  #start-form .logo,
+  #start-form .btn-primary,
+  #start-form .howto {
+    grid-column: 1 / -1;
+  }
+
+  #start-form .logo {
+    font-size: 2.6em;
+  }
+
+  #start-form .tagline,
+  #start-form .lv-desc {
+    display: none;
+  }
+
+  #start-form fieldset {
+    margin-top: 0.6em;
+  }
+
+  #start-form .btn-primary {
+    margin-top: 0.8em;
+  }
+
+  #start-form .howto {
+    margin-top: 0.5em;
+  }
+
+  /* Character select: smaller title, Back and Play side by side. */
+  .char-panel {
+    width: min(98%, 64em);
+  }
+
+  .char-title {
+    margin-bottom: 0.3em;
+    font-size: 1.2em;
+  }
+
+  .char-cols {
+    margin-bottom: 0.5em;
+  }
+
+  .over-buttons {
+    flex-direction: row;
+  }
+
+  .over-buttons > * {
+    flex: 1;
+  }
+
+  .over-buttons .btn-primary {
+    flex: 2;
+    order: 2;
+    margin-top: 0;
+  }
+
+  /* End screen */
+  .over-panel {
+    width: min(90%, 40em);
+  }
+
+  .over-title {
+    font-size: 2.2em;
+  }
+
+  .over-panel .over-buttons {
+    margin-top: 0.9em;
+  }
+}
+
 /* ---------- MemoryLeak Games arcade link ---------- */
-/* The studio's floating "back to the arcade" button (brand/arcade-bar.js) only shows on the
-   title screen, so it never covers the controls during play or the buttons on other screens. */
+/* The studio's floating "back to the arcade" button (brand/arcade-bar.js) shows on the
+   title screen only, so it never covers buttons on the other screens. During a game the
+   small arcade button in the top-middle card (.arcade-btn) takes over: the bottom bar is
+   already full on phones, between the angle buttons and FIRE. */
 body:has(#title-screen[hidden]) .ml-arcade {
   display: none;
+}
+
+.hud-center {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+}
+
+.arcade-btn {
+  pointer-events: auto;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.9em;
+  height: 1.9em;
+  border-radius: 0.4em;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.1);
+  vertical-align: middle;
+}
+
+.arcade-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.arcade-btn img {
+  width: 1.2em;
+  height: 1.2em;
+  image-rendering: pixelated;
 }
