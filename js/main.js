@@ -55,8 +55,7 @@
   });
   checkOrientation();
 
-  const sound = new L.Sound();
-  sound.setMuted(store.get("lobbers.muted", false));
+  const sound = new L.Sound(); // muted or not comes from the shared Settings (see the end of this file)
 
   const titleScreen = $("title-screen");
   const overScreen = $("over-screen");
@@ -175,6 +174,7 @@
       b.setAttribute("aria-label", `${L.WEAPONS[i].name}, ${left === Infinity ? "unlimited" : left + " left"}`);
     });
     game.releaseKeys();
+    fillPadHelp(); // the menu's hint names the controller's buttons
     weaponMenu.showModal();
     menuItems[p.weapon].focus();
   }
@@ -364,14 +364,16 @@
     titleScreen.hidden = false;
     game.state = "title";
     game.players = [];
+    // New players: controllers are handed out again on their first turns.
+    input.assign(0, null);
+    input.assign(1, null);
     nameInputs[0].focus();
   }
 
+  // M and the sound button change the Sound setting shared by every MemoryLeak game.
   function toggleMute() {
     sound.unlock();
-    sound.setMuted(!sound.muted);
-    store.set("lobbers.muted", sound.muted);
-    showMute();
+    window.ML.input.settings.set({ sound: sound.muted });
   }
   // On touch screens the sound button is just a speaker icon, to save space.
   function showMute() {
@@ -420,14 +422,16 @@
 
   // How-to-play dialog.
   const help = $("help");
-  document.querySelectorAll("[data-help]").forEach((btn) =>
-    btn.addEventListener("click", () => {
-      game.releaseKeys();
-      help.showModal();
-    })
-  );
+  function openHelp() {
+    if (help.open) return;
+    game.releaseKeys();
+    fillPadHelp();
+    help.showModal();
+  }
+  document.querySelectorAll("[data-help]").forEach((btn) => btn.addEventListener("click", openHelp));
   help.addEventListener("close", () => {
     // Don't leave the info button focused, or Space would reopen it.
+    if (pauseMenu.open) return; // back to the pause menu
     if (titleScreen.hidden && document.activeElement) document.activeElement.blur();
   });
 
@@ -512,7 +516,7 @@
   for (const ev of ["touchend", "click", "pointerup"]) document.addEventListener(ev, () => sound.unlock(), true);
 
   window.addEventListener("keydown", (e) => {
-    if (help.open || levelMenu.open) return; // dialogs handle their own keys (Esc closes them)
+    if (help.open || levelMenu.open || pauseMenu.open || settingsDlg.open) return; // dialogs handle their own keys
     if (weaponMenu.open) {
       if (e.key === "w" || e.key === "W") weaponMenu.close();
       return;
@@ -522,6 +526,11 @@
       toggleMute();
       return;
     }
+    if (!typing && (e.code === "KeyH" || e.key === "?")) {
+      e.preventDefault();
+      openHelp();
+      return;
+    }
     if (!titleScreen.hidden) {
       if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
@@ -529,13 +538,11 @@
       }
       return;
     }
+    // Esc (Back) on these screens presses their [data-ml-back] button, through js/input.js.
     if (!charScreen.hidden) {
       if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
         startGame();
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        $("char-back").click();
       }
       return;
     }
@@ -543,21 +550,204 @@
       if (e.key === "Enter") {
         e.preventDefault();
         startGame();
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        showTitle();
       }
       return;
     }
+    // With a keyboard and a controller (or two controllers), each player only moves on their own turn.
+    if (!allowed("kb", game.cur)) return;
     if ((e.key === "w" || e.key === "W") && game.state === "aiming") {
       e.preventDefault();
+      claim("kb", game.cur);
       openWeaponMenu();
       return;
     }
-    if (game.keyDown(e)) e.preventDefault();
+    if (game.keyDown(e)) {
+      e.preventDefault();
+      if (e.key !== "Shift") claim("kb", game.cur);
+    }
   });
   window.addEventListener("keyup", (e) => game.keyUp(e));
   window.addEventListener("blur", () => game.releaseKeys());
+
+  // ---------- Controllers, pause menu, Settings and TV (studio standard, js/input.js) ----------
+  // Controller: D-pad or left stick up/down = angle, left/right = power, bottom button = fire,
+  // bumpers = previous/next weapon, top button = weapon menu, left trigger = fine steps,
+  // Start = pause, Select = how to play. Menus move with the D-pad; Back closes them.
+  const pauseMenu = $("pause-menu");
+  const settingsDlg = $("settings");
+  const MLI = window.ML.input;
+  const input = MLI.create({
+    players: 2,
+    actions: {
+      weapons: { keys: [], pad: [3] },
+    },
+    onPauseKey: togglePause,
+    onMenuBack: () => {
+      const d = topDialog();
+      if (d) d.close();
+    },
+  });
+  L.input = input;
+
+  // Two players taking turns: a device belongs to the player who first uses it on their turn.
+  // A player with no device of their own can use any (one shared keyboard or controller).
+  // Once you have one, other devices only work on your turn if they aren't the other player's:
+  // an unclaimed device counts as theirs until they have claimed one of their own.
+  const owner = (src) => (input.source(0) === src ? 0 : input.source(1) === src ? 1 : -1);
+  function allowed(src, p) {
+    const o = owner(src);
+    if (o === p || !input.source(p)) return true;
+    if (o !== -1) return false; // the other player's
+    return !!input.source(1 - p);
+  }
+  function claim(src, p) {
+    if (owner(src) === -1 && !input.source(p)) input.assign(p, src);
+  }
+
+  function topDialog() {
+    return [settingsDlg, help, levelMenu, weaponMenu, pauseMenu].find((d) => d.open) || null;
+  }
+  const inGame = () => !hudTop.hidden && overScreen.hidden && titleScreen.hidden && charScreen.hidden;
+
+  function openPause() {
+    game.releaseKeys();
+    game.paused = true;
+    pauseMenu.showModal();
+    $("resume-btn").focus();
+  }
+  function togglePause() {
+    const top = topDialog();
+    if (top === pauseMenu) pauseMenu.close();
+    else if (!top && inGame()) openPause();
+  }
+  pauseMenu.addEventListener("close", () => {
+    game.paused = false;
+    if (document.activeElement) document.activeElement.blur();
+  });
+  $("resume-btn").addEventListener("click", () => pauseMenu.close());
+  $("quit-btn").addEventListener("click", () => {
+    pauseMenu.close();
+    showTitle();
+  });
+
+  // Settings (shared by every MemoryLeak game). The panel is rebuilt on open so it shows the latest values.
+  function openSettings() {
+    const box = $("settings-panel");
+    box.replaceChildren(MLI.settingsPanel());
+    settingsDlg.showModal();
+    const first = box.querySelector("input:checked") || box.querySelector("input");
+    if (first) first.focus();
+  }
+  document.querySelectorAll("[data-settings]").forEach((b) => b.addEventListener("click", openSettings));
+
+  function applySettings(s) {
+    sound.setVolume(s.volume);
+    sound.setMuted(!s.sound);
+    showMute();
+    game.shakeOn = s.shake && !MLI.settings.reducedMotion();
+    // Dialogs are sized in pixels, so they are zoomed for Large and TV text (TV: text 1/30 of the screen).
+    const dz = s.text === "tv" ? Math.max(1.6, window.innerHeight / 30 / 15) : s.text === "large" ? 1.25 : 1;
+    document.documentElement.style.setProperty("--bl-dz", dz.toFixed(2));
+  }
+  // Before the shared Settings, Block Lobbers kept its own mute; carry it over once.
+  try {
+    const shared = JSON.parse(localStorage.getItem("ml.settings") || "{}") || {};
+    if (!("sound" in shared) && store.get("lobbers.muted", false)) MLI.settings.set({ sound: false });
+  } catch {
+    /* storage unavailable */
+  }
+  MLI.settings.onChange(applySettings);
+  applySettings(MLI.settings.get());
+  window.addEventListener("resize", () => applySettings(MLI.settings.get()));
+
+  game.hooks.onHurt = (pl) => input.rumble(pl.i, 220, 0.8);
+
+  // How to play lists the buttons of the controller in use (names differ by brand).
+  function fillPadHelp() {
+    const b = (act) => input.label(act, undefined, "pad").split(" / ").map((k) => `<kbd>${k}</kbd>`).join(" ");
+    const rows = [
+      [`${b("up")} ${b("down")} or left stick`, "Aim higher / lower"],
+      [`${b("left")} ${b("right")} or left stick`, "Less / more power"],
+      [`Hold ${b("fine")}`, "Change angle or power in small steps"],
+      [`${b("prev")} / ${b("next")}`, "Previous / next weapon"],
+      [b("weapons"), "Open the weapon menu"],
+      [b("confirm"), "Fire!"],
+      [b("pause"), "Pause"],
+      [b("help"), "How to play"],
+    ];
+    $("pad-help-rows").innerHTML = rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join("");
+    $("wm-pad-hint").textContent =
+      `${input.label("confirm", undefined, "pad")} picks a weapon · ${input.label("weapons", undefined, "pad")} or ` +
+      `${input.label("back", undefined, "pad")} closes this menu`;
+  }
+
+  const tvTip = $("tv-tip");
+  let lastMenu = null;
+  const padAct = ["up", "down", "left", "right", "confirm", "prev", "next", "weapons", "fine"];
+  function releasePad() {
+    ["angleUp", "angleDown", "powerUp", "powerDown"].forEach((a) => game.holdButton(a, false, "Pad"));
+    game.padFine = false;
+  }
+
+  // Runs every frame, after the game has moved.
+  function controllerFrame() {
+    input.update();
+    const dlg = topDialog();
+    const screen = [titleScreen, charScreen, overScreen].find((el) => !el.hidden) || null;
+    const menu = dlg || screen;
+    if (menu !== lastMenu) input.menu(menu);
+    const wasMenu = lastMenu;
+    lastMenu = menu;
+    document.documentElement.classList.toggle("ml-pad", input.device() === "pad");
+
+    if (MLI.tvHint()) {
+      tvTip.hidden = false;
+      setTimeout(() => (tvTip.hidden = true), 9000);
+    }
+
+    const pads = input.sources().filter((s) => s !== "kb");
+    const padHit = (act, list = pads) => list.some((s) => input.pressed(act, s));
+    if (padHit("help") && dlg !== pauseMenu && dlg !== settingsDlg) {
+      if (help.open) help.close();
+      else if (!dlg) openHelp();
+      return;
+    }
+    if (dlg === weaponMenu && padHit("weapons")) {
+      weaponMenu.close();
+      return;
+    }
+    // Gameplay only when no menu is open now or was open last frame, so the button press
+    // that closed a menu doesn't also fire.
+    if (menu || wasMenu || game.state !== "aiming" || game.paused) {
+      releasePad();
+      return;
+    }
+    const p = game.cur;
+    const mine = pads.filter((s) => allowed(s, p));
+    mine.forEach((s) => {
+      if (padAct.some((a) => input.down(a, s))) claim(s, p);
+    });
+    const held = (act) => mine.some((s) => input.down(act, s));
+    game.holdButton("angleUp", held("up"), "Pad");
+    game.holdButton("angleDown", held("down"), "Pad");
+    game.holdButton("powerUp", held("right"), "Pad");
+    game.holdButton("powerDown", held("left"), "Pad");
+    game.padFine = held("fine");
+    if (padHit("prev", mine)) game.cycleWeapon(-1);
+    if (padHit("next", mine)) game.cycleWeapon(1);
+    if (padHit("weapons", mine)) {
+      releasePad();
+      openWeaponMenu();
+    } else if (padHit("confirm", mine)) {
+      sound.unlock();
+      game.tryFire();
+    }
+  }
+  const hudFrame = game.hooks.onFrame;
+  game.hooks.onFrame = (g) => {
+    hudFrame(g);
+    controllerFrame();
+  };
 
   nameInputs[0].focus();
 })();

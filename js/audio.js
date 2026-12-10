@@ -10,6 +10,7 @@
       this.ctx = null;
       this.master = null;
       this.muted = false;
+      this.volume = 1; // 0-1, from the studio's shared Settings
       this.lastTick = 0;
     }
 
@@ -25,7 +26,7 @@
         try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* older browsers */ }
         this.ctx = new AC();
         this.master = this.ctx.createGain();
-        this.master.gain.value = this.muted ? 0 : VOLUME;
+        this.master.gain.value = this.muted ? 0 : VOLUME * this.volume;
         this.master.connect(this.ctx.destination);
         // Two seconds of white noise, reused for explosions and splashes.
         const len = this.ctx.sampleRate * 2;
@@ -44,7 +45,12 @@
 
     setMuted(m) {
       this.muted = m;
-      if (this.master) this.master.gain.setTargetAtTime(m ? 0 : VOLUME, this.ctx.currentTime, 0.01);
+      if (this.master) this.master.gain.setTargetAtTime(m ? 0 : VOLUME * this.volume, this.ctx.currentTime, 0.01);
+    }
+
+    setVolume(v) {
+      this.volume = Math.max(0, Math.min(1, v));
+      this.setMuted(this.muted);
     }
 
     get ready() {

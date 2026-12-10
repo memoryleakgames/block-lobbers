@@ -89,6 +89,14 @@ audio, terrain, weapons, characters, game, main.
   aim line, last-shot path, lasers and damage numbers are drawn crisp on the full-resolution `#overlay` canvas.
 - Player names and character picks are stored in the browser's localStorage only;
   never hard-code real names in the repo.
+- Controllers, pause, Settings and TV (studio standard, Dec 2026): `js/input.js` is a copy of the studio helper
+  (master `site/brand/input.js`; never load it from /brand/). Controller: D-pad/left stick up-down = angle,
+  left-right = power, bottom button = fire, bumpers = weapon, top button = weapon menu, left trigger = fine,
+  Start = pause, Select = how to play. Esc/P/Start open the pause menu (Resume, How to play, Settings, Quit to title).
+  Two players taking turns: a device belongs to the player who first uses it on their turn, so with two controllers
+  (or keyboard + controller) nobody can move on the other's turn; one shared device still works for both.
+  Sound, volume, text size, motion, shake, swap and rumble are the shared settings (`ml.settings`); the old
+  `lobbers.muted` is carried over once. TV text size zooms the dialogs (`--bl-dz`) and keeps a 5% margin.
 
 ## Git workflow
 - Never commit directly to `main`. Work on a feature branch and open a pull request.

@@ -157,6 +157,7 @@
           <p class="howto">
             <button type="button" class="info-btn" data-help aria-label="How to play">i</button>
             How to play
+            <button type="button" class="link-btn" data-settings>Settings</button>
             <button type="button" class="fs-btn" data-fullscreen aria-label="Full screen" hidden>⛶</button>
           </p>
         </form>
@@ -177,7 +178,7 @@
             </fieldset>
           </div>
           <div class="over-buttons">
-            <button type="button" class="btn-secondary" id="char-back">Back <kbd>Esc</kbd></button>
+            <button type="button" class="btn-secondary" id="char-back" data-ml-back>Back <kbd>Esc</kbd></button>
             <button type="submit" class="btn-primary">Play! <kbd>Enter</kbd></button>
           </div>
         </form>
@@ -190,7 +191,7 @@
           <p class="over-detail" id="over-detail"></p>
           <div class="over-buttons">
             <button type="button" class="btn-primary" id="again-btn">Play again <kbd>Enter</kbd></button>
-            <button type="button" class="btn-secondary" id="names-btn">Change players <kbd>Esc</kbd></button>
+            <button type="button" class="btn-secondary" id="names-btn" data-ml-back>Change players <kbd>Esc</kbd></button>
           </div>
         </div>
       </div>
@@ -198,15 +199,16 @@
 
     <!-- Weapon menu -->
     <dialog class="weapon-menu" id="weapon-menu" aria-labelledby="weapon-menu-title">
-      <form method="dialog"><button class="dlg-close" aria-label="Close">✕</button></form>
+      <form method="dialog"><button class="dlg-close" aria-label="Close" data-ml-back>✕</button></form>
       <h2 id="weapon-menu-title">Choose a weapon</h2>
       <div class="wm-grid" id="wm-grid"></div>
-      <p class="wm-hint"><kbd>PgUp</kbd> / <kbd>PgDn</kbd> or <kbd>Tab</kbd> switch weapons · <kbd>W</kbd> opens this menu · <kbd>Esc</kbd> closes it</p>
+      <p class="wm-hint key-only"><kbd>PgUp</kbd> / <kbd>PgDn</kbd> or <kbd>Tab</kbd> switch weapons · <kbd>W</kbd> opens this menu · <kbd>Esc</kbd> closes it</p>
+      <p class="wm-hint pad-only" id="wm-pad-hint"></p>
     </dialog>
 
     <!-- Level menu -->
     <dialog class="weapon-menu level-menu" id="level-menu" aria-labelledby="level-menu-title">
-      <form method="dialog"><button class="dlg-close" aria-label="Close">✕</button></form>
+      <form method="dialog"><button class="dlg-close" aria-label="Close" data-ml-back>✕</button></form>
       <h2 id="level-menu-title">Choose a level</h2>
       <div class="lv-grid" id="lv-grid"></div>
       <p class="wm-hint"><kbd>Esc</kbd> closes it</p>
@@ -245,14 +247,40 @@
           <tr><th scope="row"><kbd>Space</kbd></th><td>Fire!</td></tr>
           <tr><th scope="row">Drag with the mouse</th><td>Aim like a slingshot (pull back)</td></tr>
           <tr><th scope="row"><kbd>M</kbd></th><td>Sound on / off</td></tr>
+          <tr><th scope="row"><kbd>Esc</kbd> or <kbd>P</kbd></th><td>Pause</td></tr>
+          <tr><th scope="row"><kbd>H</kbd></th><td>How to play</td></tr>
         </tbody>
       </table>
+      <!-- Filled in by main.js with the button names of the controller in use -->
+      <table class="keys pad-help"><tbody id="pad-help-rows"></tbody></table>
       <form method="dialog">
-        <button class="btn-primary" type="submit">Got it</button>
+        <button class="btn-primary" type="submit" data-ml-back>Got it</button>
+      </form>
+    </dialog>
+
+    <!-- Pause menu (Esc, P or Start during a game) -->
+    <dialog class="help pause-menu" id="pause-menu" aria-labelledby="pause-title">
+      <h2 id="pause-title">Paused</h2>
+      <div class="pause-buttons">
+        <button type="button" class="btn-primary" id="resume-btn" data-ml-back data-ml-default>Resume</button>
+        <button type="button" class="btn-secondary" data-help>How to play</button>
+        <button type="button" class="btn-secondary" data-settings>Settings</button>
+        <button type="button" class="btn-secondary" id="quit-btn">Quit to title</button>
+      </div>
+    </dialog>
+
+    <!-- Settings shared by every MemoryLeak game (the panel comes from js/input.js) -->
+    <dialog class="help settings-menu" id="settings" aria-labelledby="settings-title">
+      <h2 id="settings-title">Settings</h2>
+      <div id="settings-panel"></div>
+      <p class="settings-note">These settings are shared by every MemoryLeak game in this browser.</p>
+      <form method="dialog">
+        <button class="btn-primary" type="submit" data-ml-back>Done</button>
       </form>
     </dialog>
 
     <div class="visually-hidden" id="announcer" aria-live="polite"></div>
+    <div class="tv-tip" id="tv-tip" role="status" hidden>Playing on a TV? Pick <b>TV</b> text size in Settings.</div>
   </main>
 
   <!-- Phones held upright: the game needs landscape -->
@@ -269,6 +297,7 @@
   <script src="js/weapons.js"></script>
   <script src="js/characters.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/input.js"></script>
   <script src="js/main.js"></script>
   <script src="https://memoryleakgames.com/brand/arcade-bar.js" data-mode="corner" data-corner="bottom-left" defer></script>
   <script src="https://memoryleakgames.com/brand/home-screen-tip.js" defer></script>
