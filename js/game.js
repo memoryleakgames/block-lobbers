@@ -29,11 +29,15 @@
     Equal: "powerUp",
     NumpadSubtract: "powerDown",
     Minus: "powerDown",
-    // On-screen buttons (touch screens) use the same hold-to-repeat as keys.
+    // On-screen buttons (touch screens) and controllers use the same hold-to-repeat as keys.
     Touch_angleUp: "angleUp",
     Touch_angleDown: "angleDown",
     Touch_powerUp: "powerUp",
     Touch_powerDown: "powerDown",
+    Pad_angleUp: "angleUp",
+    Pad_angleDown: "angleDown",
+    Pad_powerUp: "powerUp",
+    Pad_powerDown: "powerDown",
   };
 
   const PATH_COLORS = ["rgba(191,219,254,0.8)", "rgba(254,215,170,0.85)"];
@@ -75,6 +79,9 @@
       this.cam = { z: 1 };
       this.keys = new Map(); // held aim key (event.code) -> seconds held
       this.fine = false; // Shift held for fine adjustment
+      this.padFine = false; // controller trigger held for fine adjustment
+      this.paused = false; // pause menu open: nothing moves
+      this.shakeOn = true; // Settings: screen shake
       this.assist = 0; // aim assist level 0-3 (how much of the flight path to show)
       this.terrainVersion = 0;
 
@@ -233,8 +240,9 @@
     }
 
     // Touch screens: an on-screen aim button pressed (on = true) or let go.
-    holdButton(action, on) {
-      const code = `Touch_${action}`;
+    // Controllers use the same with source "Pad".
+    holdButton(action, on, source = "Touch") {
+      const code = `${source}_${action}`;
       if (!on) {
         this.keys.delete(code);
       } else if (this.state === "aiming" && !this.keys.has(code)) {
@@ -267,6 +275,7 @@
     releaseKeys() {
       this.keys.clear();
       this.fine = false;
+      this.padFine = false;
     }
 
     adjustAim(action, amount) {
@@ -481,6 +490,13 @@
       const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
       this.lastFrame = now;
 
+      if (this.paused) {
+        this.render();
+        if (this.hooks.onFrame) this.hooks.onFrame(this);
+        requestAnimationFrame(this.frame);
+        return;
+      }
+
       if (this.state === "aiming") {
         for (const [code, held] of this.keys) {
           const t = held + dt;
@@ -488,7 +504,8 @@
           if (t > 0.22) {
             const action = ACTIONS[code];
             const isAngle = action.startsWith("angle");
-            const rate = isAngle ? (this.fine ? 10 : 45) : this.fine ? 8 : 40;
+            const fine = this.fine || this.padFine;
+            const rate = isAngle ? (fine ? 10 : 45) : fine ? 8 : 40;
             this.adjustAim(action, rate * dt);
           }
         }
@@ -836,6 +853,7 @@
       this.texts.push({ x: pl.x + rand(-6, 6), y: pl.y - 74, text: `-${dmg}`, color: "#ff6b6b", t: 0, big: true });
       if (label) this.texts.push({ x: pl.x, y: pl.y - 96, text: label, color: "#fde047", t: 0 });
       this.sound.hurt();
+      if (this.hooks.onHurt) this.hooks.onHurt(pl, dmg);
       this.hooks.onAnnounce(`${pl.name} loses ${dmg} life. ${pl.life} left.`);
       if (this.hitThisTurn) this.hitThisTurn.add(pl);
       if (!this.turnSuper) {
@@ -1291,8 +1309,9 @@
         e.fillRect(0, 0, CELL * 2, H);
       }
       const z = this.cam.z;
-      const sx = this.shake > 0 ? Math.round(rand(-1, 1) * this.shake) : 0;
-      const sy = this.shake > 0 ? Math.round(rand(-1, 1) * this.shake) : 0;
+      const shaking = this.shake > 0 && this.shakeOn;
+      const sx = shaking ? Math.round(rand(-1, 1) * this.shake) : 0;
+      const sy = shaking ? Math.round(rand(-1, 1) * this.shake) : 0;
       const [ox, oy] = this.camOffset(z, sx, sy);
 
       // Sky, sun and clouds stay put on screen.

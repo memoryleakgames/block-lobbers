@@ -1456,3 +1456,112 @@ body:has(#title-screen[hidden]) .ml-arcade {
   height: 1.2em;
   image-rendering: pixelated;
 }
+
+/* ---------- Controllers, pause, Settings and TV (studio standard, Dec 2026) ---------- */
+
+.link-btn {
+  margin-left: 0.8em;
+  padding: 0.1em 0.2em;
+  font: inherit;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+}
+
+.pause-buttons {
+  display: grid;
+  gap: 10px;
+}
+
+.pause-buttons button {
+  padding: 0.55em 1em;
+  font-size: 18px;
+  text-align: center;
+}
+
+.settings-note {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.settings-menu .btn-primary {
+  margin-top: 12px;
+}
+
+.tv-tip {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, var(--ml-safe, 0px));
+  transform: translateX(-50%);
+  padding: 0.6em 1em;
+  color: #000;
+  background: var(--accent);
+  border: 3px solid #000;
+  font: 600 calc(16px * var(--bl-dz, 1)) / 1.3 var(--sans);
+  z-index: 10;
+}
+
+/* Controller in use: show its button names instead of keys. */
+.pad-help,
+.pad-only {
+  display: none;
+}
+
+html.ml-pad .pad-help {
+  display: table;
+}
+
+html.ml-pad .pad-only {
+  display: block;
+}
+
+html.ml-pad .key-help,
+html.ml-pad .touch-help,
+html.ml-pad .key-only,
+html.ml-pad .stage kbd {
+  display: none;
+}
+
+/* Focus you can see from the sofa (keyboard or controller). Hidden radios show it on their card. */
+html.ml-nav .char-card input:focus + span,
+html.ml-nav .chip input:focus + span,
+html.ml-nav .wm-item:focus,
+html.ml-nav .lv-item:focus,
+html.ml-nav .level-btn:focus {
+  outline: 4px solid #3da5f4;
+  outline-offset: 2px;
+}
+
+/* Dialogs are sized in pixels; Large and TV text zoom them (--bl-dz is set in main.js). */
+.help,
+.weapon-menu {
+  zoom: var(--bl-dz, 1);
+}
+
+.help {
+  width: min(calc(92vw / var(--bl-dz, 1)), 560px);
+  max-height: calc(90vh / var(--bl-dz, 1));
+}
+
+.weapon-menu {
+  width: min(calc(94vw / var(--bl-dz, 1)), 760px);
+  max-height: calc(92vh / var(--bl-dz, 1));
+}
+
+/* Large and TV text sizes; TV also keeps 5% clear of every edge. */
+html.ml-text-large .stage {
+  font-size: 1.75cqw;
+}
+
+html.ml-tv .page {
+  padding: var(--ml-safe);
+}
+
+html.ml-tv .stage {
+  width: min(100%, calc((100vh - 10vmin) * 16 / 9));
+  width: min(100%, calc((100dvh - 10vmin) * 16 / 9));
+  font-size: 2.1cqw;
+}
