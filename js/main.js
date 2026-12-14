@@ -294,7 +294,14 @@
     announcer.textContent = text;
   }
 
+  // The last result, for the Share button. Player names stay out of it: they were only typed in for this game.
+  let lastResult = null;
+  window.MLShare($("share-btn"), () => (lastResult.winner
+    ? `We played Block Lobbers. One of us won with ${lastResult.winner.life} life left. The other is being very normal about it.`
+    : "We played Block Lobbers. Nobody won, which feels about right.") + "\nhttps://memoryleakgames.com/block-lobbers/");
+
   function showGameOver(result) {
+    lastResult = result;
     const [a, b] = result.players;
     let title;
     let detail;

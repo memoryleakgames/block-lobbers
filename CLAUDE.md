@@ -44,6 +44,7 @@ rocks, bombs, fireworks and more at each other across destructible blocky terrai
   effects, camera zoom and canvas rendering; tuning constants (`MAX_LIFE`, `GRAVITY`, `MAX_SPEED`, `MIN_ZOOM`) at the top
 - `js/main.js` - DOM wiring: start screen, character select, HUD, weapon/level menus, keyboard, touch and
   mouse controls, fullscreen, end screen
+- `js/share.js` - copy of `site/brand/share.js`, the end screen's Share button (same file in every game that has it)
 - `manifest.webmanifest`, `icons/` - lets phones add the game to the home screen (opens full screen, landscape)
 - `social/` - link-preview card source, gameplay frame and rendered image
 - `sample-data/` - fake/demo data only (see Data rules)
