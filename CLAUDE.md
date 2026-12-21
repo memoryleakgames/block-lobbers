@@ -104,7 +104,7 @@ audio, terrain, weapons, characters, game, main.
 - Controllers, pause, Settings and TV (studio standard, Dec 2026): `js/input.js` is a copy of the studio helper
   (master `site/brand/input.js`; never load it from /brand/). Controller: D-pad/left stick up-down = angle,
   left-right = power, bottom button = fire, bumpers = weapon, top button = weapon menu, left trigger = fine,
-  Start = pause, Select = how to play. Esc/P/Start open the pause menu (Resume, How to play, Settings, Quit to title).
+  Start = pause, Select = how to play. Esc/P/Start and the pause button in the bottom bar (the only way in on touch) open the pause menu (Resume, Cheats, How to play, Settings, Quit to title).
   Two players taking turns: a device belongs to the player who first uses it on their turn, so with two controllers
   (or keyboard + controller) nobody can move on the other's turn; one shared device still works for both.
   Sound, volume, text size, motion, shake, swap and rumble are the shared settings (`ml.settings`); the old

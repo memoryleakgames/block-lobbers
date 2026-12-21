@@ -1789,3 +1789,14 @@ html:is(.ml-text-large, .ml-tv) #start-form .cheats-btn {
   justify-self: stretch;
   justify-content: center;
 }
+
+/* Pause button in the bottom bar: two bars, drawn here so no phone turns it into an emoji. */
+.pause-btn::before {
+  content: "";
+  display: block;
+  width: 0.7em;
+  height: 0.8em;
+  margin: 0 auto;
+  border: solid currentColor;
+  border-width: 0 0.24em;
+}

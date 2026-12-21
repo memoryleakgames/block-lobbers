@@ -22,7 +22,7 @@ slingshot: the direction is the angle and the distance is the power). Use the â–
 for small steps and the big FIRE button to throw. On Android, â›¶ goes full screen. On any phone,
 "Add to Home Screen" makes it open full screen like an app.
 
-The (i) button in the game shows these instructions and the **aim assist** setting.
+The pause button (or Esc) has cheats, settings and How to play, which shows these instructions and the **aim assist** setting.
 Assist 0 shows a short aim line. Assist 1, 2 or 3 shows 30%, 60% or 90% of the exact flight path,
 and can be changed in the middle of a game.
 

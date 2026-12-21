@@ -768,6 +768,7 @@
     game.paused = false;
     if (document.activeElement) document.activeElement.blur();
   });
+  $("pause-btn").addEventListener("click", openPause); // the only way in on a touch screen
   $("resume-btn").addEventListener("click", () => pauseMenu.close());
   $("quit-btn").addEventListener("click", () => {
     pauseMenu.close();
