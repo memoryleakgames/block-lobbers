@@ -8,12 +8,36 @@
 
   const GRAVITY = 320; // pixels per second squared
   const MAX_SPEED = 640; // launch speed at 100 power
-  const MAX_LIFE = 100;
+  const LIFE_OPTIONS = [100, 150, 200, 300]; // health choices on the start screen
+  const DEFAULT_LIFE = 150;
+  const SUPER_TURNS = 3; // turns a player must take before their super weapons unlock
+  const WATER_DAMAGE = 10;
   const STEP = 1 / 120; // fixed physics time step
 
+  // Body sizes at normal scale. Use hw(pl), bodyH(pl) and shoulder(pl), which follow the
+  // giant and tiny cheats.
   const HALF_W = 11; // character hitbox half-width
   const BODY_H = 54; // character height
   const SHOULDER = 30; // height of the throwing arm above the feet
+  const FLOAT_DEPTH = 18; // how deep the feet hang below the water line in the rubber ring
+
+  const hw = (pl) => HALF_W * pl.scale;
+  const bodyH = (pl) => BODY_H * pl.scale;
+  const shoulder = (pl) => SHOULDER * pl.scale;
+
+  // Cheats (Cheats menu on the start screen and in the pause menu). They can be mixed and
+  // changed in the middle of a match.
+  const CHEATS = [
+    { id: "god0", name: "God mode: blue", desc: "The blue player can't lose health." },
+    { id: "god1", name: "God mode: orange", desc: "The orange player can't lose health." },
+    { id: "giant", name: "Giant players", desc: "Twice as big, and easier to hit.", off: "tiny" },
+    { id: "tiny", name: "Tiny players", desc: "Half size, and harder to hit.", off: "giant" },
+    { id: "moon", name: "Moon gravity", desc: "Everything floats, on any level." },
+    { id: "ammo", name: "Endless ammo", desc: "Weapons never run out. Not the supers!" },
+    { id: "booms", name: "Big booms", desc: "Explosions are twice as big." },
+    { id: "bounce", name: "Everything bounces", desc: "Shots bounce once before they go off." },
+    { id: "supers", name: "Supers right away", desc: "Super weapons are ready from the first turn." },
+  ];
 
   const MIN_ZOOM = 0.4; // how far the camera may zoom out to follow a high shot
   const TOP_MARGIN = 90; // keep shots below the top HUD
@@ -82,6 +106,7 @@
       this.padFine = false; // controller trigger held for fine adjustment
       this.paused = false; // pause menu open: nothing moves
       this.shakeOn = true; // Settings: screen shake
+      this.cheats = {}; // cheat id -> true while it is on
       this.assist = 0; // aim assist level 0-3 (how much of the flight path to show)
       this.terrainVersion = 0;
 
@@ -119,7 +144,7 @@
     setupMap(id) {
       this.terrain = new Terrain(id);
       this.theme = THEMES[id];
-      this.g = GRAVITY * (this.theme.gravity || 1); // the moon has low gravity
+      this.setGravity();
       this.dirty = "all";
       this.terrainVersion += 1;
       this.renderBackground();
@@ -127,7 +152,66 @@
       this.cam.z = 1;
     }
 
-    newGame(names, choice, chars) {
+    setGravity() {
+      const level = this.theme.gravity || 1; // the moon has low gravity
+      this.g = GRAVITY * (this.cheats.moon ? Math.min(level, 0.5) : level);
+    }
+
+    // ---------- Cheats ----------
+
+    // Turns a cheat on or off, also in the middle of a match.
+    setCheat(id, on) {
+      const def = CHEATS.find((ch) => ch.id === id);
+      this.cheats[id] = on;
+      if (on && def.off) this.cheats[def.off] = false; // giant and tiny switch each other off
+      this.setGravity();
+      for (const pl of this.players) {
+        const old = pl.scale;
+        pl.scale = this.playerScale();
+        if (pl.scale === old) continue;
+        if (pl.floating) pl.y = this.terrain.waterY + FLOAT_DEPTH * pl.scale;
+        this.makeRoom(pl);
+      }
+      // A weapon the player was holding may have just become unavailable.
+      for (const pl of this.players) if (!this.canUse(pl, pl.weapon)) pl.weapon = 0;
+    }
+
+    playerScale() {
+      return this.cheats.giant ? 2 : this.cheats.tiny ? 0.5 : 1;
+    }
+
+    isGod(pl) {
+      return !!this.cheats[`god${pl.i}`];
+    }
+
+    // Giants need more space than the levels leave: clear the ground they would be stuck in.
+    makeRoom(pl) {
+      if (pl.scale <= 1) return;
+      const w = 15 * pl.scale;
+      const h = 72 * pl.scale;
+      if (!this.terrain.clearBox(pl.x - w, pl.y - h, pl.x + w, pl.y)) return;
+      this.markDirty(pl.x, pl.y - h / 2, h / 2 + w);
+      this.terrainVersion += 1;
+    }
+
+    // ---------- Ammo and super weapon locks ----------
+
+    ammoLeft(pl, i) {
+      const endless = this.cheats.ammo && !WEAPONS[i].super;
+      return endless ? Infinity : pl.ammo[i];
+    }
+
+    // Turns this player still has to take before a super weapon unlocks (0 = unlocked).
+    turnsToUnlock(pl, i) {
+      if (!WEAPONS[i].super || this.cheats.supers) return 0;
+      return Math.max(0, SUPER_TURNS - pl.turns);
+    }
+
+    canUse(pl, i) {
+      return this.ammoLeft(pl, i) > 0 && this.turnsToUnlock(pl, i) === 0;
+    }
+
+    newGame(names, choice, chars, life = DEFAULT_LIFE) {
       const ids = Object.keys(THEMES);
       const id = choice in THEMES ? choice : ids[Math.floor(Math.random() * ids.length)];
       this.setupMap(id);
@@ -137,7 +221,11 @@
         char: chars[i],
         x: 0,
         y: 0,
-        life: MAX_LIFE,
+        life,
+        maxLife: life,
+        scale: this.playerScale(),
+        floating: false, // in the water, in a rubber ring
+        godT: 0,
         // Angle above the ground toward the other player: 0 = flat, 90 = straight up,
         // over 90 = leaning backwards.
         angle: 45,
@@ -177,6 +265,7 @@
           const sp = t.spawns[p.i];
           p.x = sp.cx * CELL + CELL / 2;
           p.y = sp.row * CELL;
+          this.makeRoom(p);
         }
         return;
       }
@@ -194,6 +283,7 @@
         t.flattenAround(cx, row);
         p.x = cx * CELL + CELL / 2;
         p.y = row * CELL;
+        this.makeRoom(p);
       }
       this.dirty = "all";
       this.terrainVersion += 1;
@@ -202,9 +292,10 @@
     startTurn() {
       const p = this.players[this.cur];
       this.state = "aiming";
-      if (p.ammo[p.weapon] <= 0) p.weapon = 0;
-      this.hooks.onBanner(`${p.name}'s turn`, `Turn ${p.turns + 1}`, this.cur);
-      this.hooks.onAnnounce(`${p.name}'s turn.`);
+      if (!this.canUse(p, p.weapon)) p.weapon = 0;
+      const unlocked = p.turns === SUPER_TURNS && !this.cheats.supers;
+      this.hooks.onBanner(`${p.name}'s turn`, unlocked ? "Super weapons unlocked!" : `Turn ${p.turns + 1}`, this.cur);
+      this.hooks.onAnnounce(`${p.name}'s turn.${unlocked ? " Super weapons unlocked!" : ""}`);
       this.sound.turn();
     }
 
@@ -288,13 +379,13 @@
       if (Math.round(p.angle) * 1000 + Math.round(p.power) !== before) this.sound.tick();
     }
 
-    // Next weapon that still has ammo (dir = 1) or previous one (dir = -1).
+    // Next weapon that is ready to use (dir = 1) or previous one (dir = -1).
     cycleWeapon(dir) {
       const p = this.players[this.cur];
       const n = WEAPONS.length;
       for (let k = 1; k <= n; k++) {
         const w = (p.weapon + dir * k + n * 2) % n;
-        if (p.ammo[w] > 0) {
+        if (this.canUse(p, w)) {
           this.selectWeapon(w);
           return;
         }
@@ -305,9 +396,12 @@
     selectWeapon(w) {
       if (this.state !== "aiming") return;
       const p = this.players[this.cur];
-      if (p.ammo[w] <= 0) {
+      if (!this.canUse(p, w)) {
         this.sound.empty();
-        this.hooks.onAnnounce(`No ${WEAPONS[w].name} left.`);
+        const wait = this.turnsToUnlock(p, w);
+        this.hooks.onAnnounce(
+          wait ? `${WEAPONS[w].name} unlocks in ${wait} ${wait === 1 ? "turn" : "turns"}.` : `No ${WEAPONS[w].name} left.`
+        );
         return;
       }
       if (p.weapon !== w) {
@@ -331,8 +425,8 @@
       const speed = w.fixedSpeed || (Math.round(p.power) / 100) * MAX_SPEED;
       const foe = this.players[1 - p.i];
       return {
-        x: p.x + Math.cos(a) * 20,
-        y: p.y - SHOULDER - Math.sin(a) * 20,
+        x: p.x + Math.cos(a) * 20 * p.scale,
+        y: p.y - shoulder(p) - Math.sin(a) * 20 * p.scale,
         vx: Math.cos(a) * speed,
         vy: -Math.sin(a) * speed,
         w,
@@ -342,24 +436,29 @@
         shooter: p,
         leftShooter: false,
         gScale: w.gScale === undefined ? 1 : w.gScale,
-        bounces: w.bounces || 0,
-        target: foe ? { x: foe.x, y: foe.y - BODY_H / 2 } : null,
+        bounces: this.bouncesFor(w.kind, w.bounces),
+        target: foe ? { x: foe.x, y: foe.y - bodyH(foe) / 2 } : null,
         age: 0,
         steps: 0,
         trail: [],
         main,
-        path: main ? [[p.x, p.y - SHOULDER]] : null,
+        path: main ? [[p.x, p.y - shoulder(p)]] : null,
       };
+    }
+
+    // How often a shot bounces off the ground before it goes off. (Grenades always bounce.)
+    bouncesFor(kind, own = 0) {
+      return own + (this.cheats.bounce && kind !== "grenade" ? 1 : 0);
     }
 
     fire() {
       const p = this.players[this.cur];
       const w = WEAPONS[p.weapon];
-      if (p.ammo[p.weapon] <= 0) {
+      if (!this.canUse(p, p.weapon)) {
         this.sound.empty();
         return;
       }
-      p.ammo[p.weapon] -= 1;
+      if (this.ammoLeft(p, p.weapon) !== Infinity) p.ammo[p.weapon] -= 1;
       this.hitThisTurn = new Set(); // who got hurt by this shot (for reactions)
       this.turnSuper = !!w.super;
       this.projs = [];
@@ -404,7 +503,7 @@
         shooter: null,
         leftShooter: true,
         gScale: 1,
-        bounces: 0,
+        bounces: this.bouncesFor("impact"),
         age: 0,
         steps: 0,
         trail: [],
@@ -452,7 +551,7 @@
         if (t.solidAt(nx, ny)) return { type: "terrain", x: nx, y: ny };
         q.x = nx;
         q.y = ny;
-        if (q.shooter && !q.leftShooter && Math.hypot(q.x - q.shooter.x, q.y - (q.shooter.y - 28)) > 40) {
+        if (q.shooter && !q.leftShooter && Math.hypot(q.x - q.shooter.x, q.y - (q.shooter.y - 28 * q.shooter.scale)) > 40 * q.shooter.scale) {
           q.leftShooter = true;
         }
       }
@@ -463,8 +562,8 @@
     // Cached until the aim, weapon, players or terrain change.
     predictPath(p) {
       const w = WEAPONS[p.weapon];
-      const spots = this.players.map((pl) => `${pl.x},${Math.round(pl.y)}`).join("|");
-      const key = `${p.i}|${w.id}|${Math.round(p.angle)}|${Math.round(p.power)}|${this.terrainVersion}|${spots}`;
+      const spots = this.players.map((pl) => `${pl.x},${Math.round(pl.y)},${pl.scale}`).join("|");
+      const key = `${p.i}|${w.id}|${Math.round(p.angle)}|${Math.round(p.power)}|${this.terrainVersion}|${this.g}|${spots}`;
       if (this.prediction && this.prediction.key === key) return this.prediction;
       const q = this.makeProj(p, w, 0, false);
       const pts = [[q.x, q.y]];
@@ -599,16 +698,15 @@
 
     onHit(p, hit) {
       if (hit.type === "out") return this.removeProj(p, "miss");
+      if (hit.type === "terrain" && p.bounces > 0) {
+        p.bounces -= 1;
+        return this.bounce(p, hit, 0.62);
+      }
       if (p.kind === "airdrop") return this.callAirStrike(p, hit.x, hit.y);
       if (hit.type === "water") return this.removeProj(p, "splash", hit.x, hit.y);
       if (hit.type === "player") return this.detonate(p, hit.x, hit.y, hit.pl);
 
       // Hit the ground.
-      if (p.kind === "bouncer" && p.bounces > 0) {
-        p.bounces -= 1;
-        this.bounce(p, hit, 0.62);
-        return;
-      }
       if (p.kind === "grenade") {
         this.bounce(p, hit, 0.5);
         if (Math.hypot(p.vx, p.vy) < 45) {
@@ -779,17 +877,19 @@
     }
 
     hitsPlayer(pl, x, y) {
-      return x >= pl.x - HALF_W && x <= pl.x + HALF_W && y >= pl.y - BODY_H && y <= pl.y;
+      return x >= pl.x - hw(pl) && x <= pl.x + hw(pl) && y >= pl.y - bodyH(pl) && y <= pl.y;
     }
 
     // Distance from a point to the nearest edge of a character (0 if inside).
     distToPlayer(pl, x, y) {
-      const dx = Math.max(pl.x - HALF_W - x, 0, x - (pl.x + HALF_W));
-      const dy = Math.max(pl.y - BODY_H - y, 0, y - pl.y);
+      const dx = Math.max(pl.x - hw(pl) - x, 0, x - (pl.x + hw(pl)));
+      const dy = Math.max(pl.y - bodyH(pl) - y, 0, y - pl.y);
       return Math.hypot(dx, dy);
     }
 
-    explode(x, y, b, direct) {
+    explode(x, y, blast, direct) {
+      // Big booms cheat: twice the reach and crater, same damage.
+      const b = this.cheats.booms ? { ...blast, crater: blast.crater * 2, radius: blast.radius * 2 } : blast;
       const removed = this.terrain.carve(x, y, b.crater);
       this.markDirty(x, y, b.crater);
       this.terrainVersion += 1;
@@ -848,10 +948,12 @@
     }
 
     damage(pl, dmg, label) {
+      if (this.isGod(pl)) return this.shrugOff(pl);
       pl.life = Math.max(0, pl.life - dmg);
       pl.hurtT = 0.6;
-      this.texts.push({ x: pl.x + rand(-6, 6), y: pl.y - 74, text: `-${dmg}`, color: "#ff6b6b", t: 0, big: true });
-      if (label) this.texts.push({ x: pl.x, y: pl.y - 96, text: label, color: "#fde047", t: 0 });
+      const top = pl.y - bodyH(pl) - 20;
+      this.texts.push({ x: pl.x + rand(-6, 6), y: top, text: `-${dmg}`, color: "#ff6b6b", t: 0, big: true });
+      if (label) this.texts.push({ x: pl.x, y: top - 22, text: label, color: "#fde047", t: 0 });
       this.sound.hurt();
       if (this.hooks.onHurt) this.hooks.onHurt(pl, dmg);
       this.hooks.onAnnounce(`${pl.name} loses ${dmg} life. ${pl.life} left.`);
@@ -862,6 +964,15 @@
         const self = pl === this.players[this.cur] && this.state === "flying";
         if (!busy) this.say(pl, pl.life <= 0 ? "lose" : self ? "self" : "hurt");
       }
+    }
+
+    // God mode: a hit does nothing at all.
+    shrugOff(pl) {
+      if (this.hitThisTurn) this.hitThisTurn.add(pl);
+      if (pl.godT > 0) return; // once is enough for a burst of disco lasers
+      pl.godT = 0.5;
+      this.texts.push({ x: pl.x, y: pl.y - bodyH(pl) - 20, text: "God mode!", color: "#fde047", t: 0, big: true });
+      this.sound.pop();
     }
 
     // ---------- Specials: air-drop plane and disco ball ----------
@@ -914,7 +1025,7 @@
       const foe = this.players[1 - s.shooter.i];
       const ang =
         s.fired % 4 === 1
-          ? Math.atan2(foe.y - BODY_H / 2 - s.y, foe.x - s.x) + rand(-0.04, 0.04)
+          ? Math.atan2(foe.y - bodyH(foe) / 2 - s.y, foe.x - s.x) + rand(-0.04, 0.04)
           : rand(0.12, 0.88) * Math.PI;
       const dx = Math.cos(ang);
       const dy = Math.sin(ang);
@@ -935,8 +1046,9 @@
       if (hitPl) {
         this.damage(hitPl, s.w.blast.damage, "");
       } else if (t.solidAt(x, y)) {
-        if (t.carve(x, y, s.w.blast.crater).length) {
-          this.markDirty(x, y, s.w.blast.crater);
+        const r = s.w.blast.crater * (this.cheats.booms ? 2 : 1);
+        if (t.carve(x, y, r).length) {
+          this.markDirty(x, y, r);
           this.terrainVersion += 1;
         }
       }
@@ -981,7 +1093,19 @@
       if (s.phase === "in") {
         s.vy += 900 * dt; // slow, so everyone can enjoy it
         s.y += s.vy * dt;
-        if (!s.hit && s.y >= foe.y - BODY_H) {
+        if (!s.hit && s.y >= foe.y - bodyH(foe)) {
+          if (this.isGod(foe)) {
+            // Not even a giant duck can squash god mode. It bounces off and the match goes on.
+            s.phase = "boing";
+            s.y = foe.y - bodyH(foe);
+            s.vy = -760;
+            this.shake = 12;
+            this.sound.squeak();
+            this.sound.thud();
+            this.shrugOff(foe);
+            this.texts.push({ x: clamp(foe.x, 200, W - 200), y: H * 0.32, text: "BOING!", color: "#fde047", t: 0, huge: true, life: 2.2 });
+            return;
+          }
           s.hit = true;
           this.wipeWorld(s.shooter, foe.x, foe.y);
           this.sound.explode(3);
@@ -1004,6 +1128,11 @@
           this.dust(s.x - 80, floorY, 12);
           this.dust(s.x + 80, floorY, 12);
         }
+      } else if (s.phase === "boing") {
+        s.vy += 500 * dt;
+        s.y += s.vy * dt;
+        s.x += s.dir * 260 * dt;
+        if (s.y < -20 || s.t > 6 || s.y > H + 300) s.done = true;
       } else if (s.phase === "sit") {
         // Squeak twice while sitting there, looking pleased with itself.
         for (const at of [1, 2.4]) {
@@ -1054,13 +1183,25 @@
           this.wipeWorld(null, s.x, ground);
           this.whiteout = 2.2;
           this.sound.nuke();
+          const safe = this.players.filter((pl) => this.isGod(pl));
           for (const pl of this.players) {
+            if (safe.includes(pl)) {
+              this.shrugOff(pl);
+              continue;
+            }
             const d = pl.x < s.x ? -1 : 1;
             pl.blown = { vx: d * rand(80, 130), vy: -rand(450, 520), spin: 0 };
             this.damage(pl, pl.life, "");
           }
           this.texts.push({ x: W / 2, y: H * 0.3, text: "KA-BOOOOM!", color: "#fde047", t: 0, huge: true, life: 4 });
-          this.ending = { title: "Everybody loses!", detail: "The nuke blew up the whole world. Nobody wins!" };
+          if (!safe.length) {
+            this.ending = { title: "Everybody loses!", detail: "The nuke blew up the whole world. Nobody wins!" };
+          } else if (safe.length === 1) {
+            this.ending = {
+              title: `${safe[0].name} wins!`,
+              detail: `The nuke blew up the whole world, but ${safe[0].name} was in god mode.`,
+            };
+          } // both in god mode: the match goes on, on what is left of the map
         }
       } else if (s.t > 7) {
         s.done = true;
@@ -1105,13 +1246,33 @@
 
     supported(pl) {
       const t = this.terrain;
-      return t.solidAt(pl.x - 9, pl.y) || t.solidAt(pl.x, pl.y) || t.solidAt(pl.x + 9, pl.y);
+      const w = 9 * pl.scale;
+      return t.solidAt(pl.x - w, pl.y) || t.solidAt(pl.x, pl.y) || t.solidAt(pl.x + w, pl.y);
+    }
+
+    // Into the water: it hurts a little, once, and then the player floats in a rubber ring.
+    // They stay there (nobody can walk out) and throw as usual.
+    splashDown(pl) {
+      const wy = this.terrain.waterY;
+      pl.falling = false;
+      pl.vy = 0;
+      pl.floating = true;
+      pl.y = wy + FLOAT_DEPTH * pl.scale;
+      this.sound.splash();
+      for (let n = 0; n < 30; n++) {
+        this.particles.push({
+          kind: "splash", x: pl.x + rand(-14, 14), y: wy, vx: rand(-110, 110), vy: rand(-280, -110),
+          size: Math.random() < 0.5 ? 3 : 4, t: 0, life: rand(0.6, 1.2),
+        });
+      }
+      if (pl.life > 0) this.damage(pl, WATER_DAMAGE, "Splash!");
     }
 
     updatePlayers(dt) {
       for (const pl of this.players) {
         if (pl.hurtT > 0) pl.hurtT -= dt;
         if (pl.winT > 0) pl.winT += dt;
+        if (pl.godT > 0) pl.godT -= dt;
         if (pl.blown) {
           // Launched off the map by a super weapon.
           pl.blown.vy += this.g * 0.1 * dt;
@@ -1120,7 +1281,7 @@
           pl.blown.spin += dt * 6;
           continue;
         }
-        if (pl.squash) continue;
+        if (pl.squash || pl.floating) continue;
 
         if (!pl.falling) {
           if (!this.supported(pl)) {
@@ -1132,16 +1293,22 @@
           continue;
         }
         pl.vy += this.g * 1.4 * dt;
+        const wy = this.terrain.waterY; // 0 = no water on this level
         let dy = pl.vy * dt;
         while (dy > 0) {
-          if (this.supported(pl)) break;
+          if (this.supported(pl) || (wy && pl.y >= wy + FLOAT_DEPTH * pl.scale)) break;
           const s = Math.min(1, dy);
           pl.y += s;
           dy -= s;
         }
+        if (wy && (pl.y >= wy + FLOAT_DEPTH * pl.scale || (pl.y > wy + 1 && this.supported(pl)))) {
+          this.splashDown(pl);
+          continue;
+        }
         if (this.supported(pl)) {
           pl.falling = false;
           pl.y = Math.floor(pl.y / CELL) * CELL;
+          this.makeRoom(pl);
           const dist = pl.y - pl.fallStartY;
           if (dist > 8) {
             this.sound.thud();
@@ -1347,6 +1514,7 @@
       this.drawParticles(c, false);
       this.drawFlashes(c);
       if (this.terrain.waterY) this.drawWater(c);
+      this.players.forEach((pl) => pl.floating && this.drawRing(c, pl));
       this.drawParticles(c, true);
 
       c.setTransform(1, 0, 0, 1, 0, 0);
@@ -1484,6 +1652,7 @@
 
     playerY(pl) {
       let y = Math.round(pl.y);
+      if (pl.floating) y += Math.round(Math.sin(this.time * 2.2 + pl.i * 2) * 2);
       if (pl.winT > 0) y -= Math.round(Math.abs(Math.sin(pl.winT * 7)) * 24);
       return y;
     }
@@ -1492,31 +1661,66 @@
     drawPlayer(c, pl) {
       const face = this.screenAngle(pl) <= 90 ? 1 : -1;
       const flash = pl.hurtT > 0 && Math.floor(pl.hurtT * 20) % 2 === 0;
-      if (!pl.falling && !pl.blown) {
+      const k = pl.scale;
+      if (!pl.falling && !pl.blown && !pl.floating) {
         c.fillStyle = "rgba(0,0,0,0.22)";
-        c.fillRect(Math.round(pl.x) - 13, Math.round(pl.y) - 2, 26, 3);
+        c.fillRect(Math.round(pl.x - 13 * k), Math.round(pl.y) - 2, 26 * k, 3);
       }
       c.save();
       c.translate(Math.round(pl.x), this.playerY(pl));
       if (pl.blown) {
-        c.translate(0, -BODY_H / 2);
+        c.translate(0, -bodyH(pl) / 2);
         c.rotate(pl.blown.spin);
-        c.translate(0, BODY_H / 2);
+        c.translate(0, bodyH(pl) / 2);
       }
-      c.scale(pl.squash ? 3.2 : 2, pl.squash ? 0.5 : 2); // squashed flat by the duck
+      c.scale((pl.squash ? 3.2 : 2) * k, (pl.squash ? 0.5 : 2) * k); // squashed flat by the duck
       drawCharacter(c, pl.char, pl.i, face, this.screenAngle(pl), flash);
+      if (this.isGod(pl) && !pl.squash) this.drawHalo(c, getCharacter(pl.char).top);
       c.restore();
+    }
+
+    // God mode halo, in character pixels (called inside drawPlayer's scaled context).
+    drawHalo(c, top) {
+      const y = -top - 4;
+      c.fillStyle = "#facc15";
+      c.fillRect(-4, y - 1, 8, 1);
+      c.fillRect(-4, y + 1, 8, 1);
+      c.fillRect(-6, y, 2, 1);
+      c.fillRect(4, y, 2, 1);
+      c.fillStyle = "#fef9c3";
+      c.fillRect(-3, y + 1, 3, 1);
+    }
+
+    // Rubber ring around a floating player, drawn over the water.
+    drawRing(c, pl) {
+      if (pl.blown || pl.squash) return;
+      const u = 2 * pl.scale;
+      const y = this.playerY(pl) - (FLOAT_DEPTH + 5) * pl.scale;
+      for (let i = -6; i < 6; i++) {
+        const end = i === -6 || i === 5;
+        const x = pl.x + i * 2 * u;
+        c.fillStyle = Math.floor((i + 6) / 2) % 2 ? "#ffffff" : TEAM_COLORS[pl.i];
+        c.fillRect(x, y + (end ? u : 0), 2 * u, (end ? 3 : 5) * u);
+        c.fillStyle = "rgba(255,255,255,0.45)";
+        c.fillRect(x, y + (end ? u : 0), 2 * u, u);
+        c.fillStyle = "rgba(0,0,0,0.22)";
+        c.fillRect(x, y + (end ? 3 : 4) * u, 2 * u, u);
+      }
+    }
+
+    // Top of a player's name tag: above the head, the hat and any halo.
+    tagTop(pl) {
+      return this.playerY(pl) - getCharacter(pl.char).top * 2 * pl.scale - (this.isGod(pl) ? 24 + 12 * pl.scale : 30);
     }
 
     drawNameTag(c, pl) {
       if (pl.blown || pl.squash) return;
       const x = pl.x;
-      const y = this.playerY(pl);
       c.font = "700 13px 'Segoe UI', system-ui, -apple-system, sans-serif";
       const tw = c.measureText(pl.name).width;
       const w = tw + 26;
       const bx = x - w / 2;
-      const by = y - getCharacter(pl.char).top * 2 - 30;
+      const by = this.tagTop(pl);
       c.fillStyle = "rgba(12,18,34,0.8)";
       this.roundRect(c, bx, by, w, 20, 6);
       c.fillStyle = TEAM_COLORS[pl.i];
@@ -1682,8 +1886,7 @@
         const pop = Math.min(1, b.t / 0.12); // quick pop-in
         const fade = b.t > b.life - 0.3 ? (b.life - b.t) / 0.3 : 1;
         const x = clamp(pl.x, 70, W - 70);
-        const tagTop = this.playerY(pl) - getCharacter(pl.char).top * 2 - 30;
-        const by = tagTop - 40;
+        const by = this.tagTop(pl) - 40;
         const w = c.measureText(b.text).width + 22;
         c.save();
         c.globalAlpha = fade;
@@ -1867,5 +2070,5 @@
     }
   }
 
-  Object.assign(L, { Game, MAX_LIFE });
+  Object.assign(L, { Game, CHEATS, LIFE_OPTIONS, DEFAULT_LIFE });
 })();

@@ -1565,3 +1565,227 @@ html.ml-tv .stage {
   width: min(100%, calc((100dvh - 10vmin) * 16 / 9));
   font-size: 2.1cqw;
 }
+
+/* ---------- Health choice and cheats (v2) ---------- */
+
+/* Start screen: health on the left, the Cheats button on the right, on one line. */
+#start-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 1em;
+}
+
+#start-form > * {
+  grid-column: 1 / -1;
+}
+
+#start-form .health-field {
+  grid-column: 1;
+}
+
+.health-field .chip span {
+  padding: 0.35em 0.75em;
+}
+
+.cheats-btn {
+  align-self: end;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.25em 0.9em 0.25em 0.5em;
+  font: 800 1.15em/1.2 var(--mono);
+  color: #1c1917;
+  text-transform: uppercase;
+  background: #f9a8d4;
+  border: 2px solid #f9a8d4;
+  border-radius: 0.5em;
+  cursor: pointer;
+}
+
+#start-form .cheats-btn {
+  grid-column: 2;
+}
+
+.cheats-btn:hover {
+  background: #fbcfe8;
+}
+
+.cheats-btn img {
+  width: 1.8em;
+  height: 1.8em;
+  image-rendering: pixelated;
+}
+
+.cheats-count:empty {
+  display: none;
+}
+
+.cheats-count {
+  padding: 0 0.45em;
+  font-size: 0.8em;
+  color: #1c1917;
+  text-transform: none;
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.cheat-tag {
+  padding: 0 0.5em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #1c1917;
+  background: #f9a8d4;
+  border-radius: 999px;
+}
+
+.life-fill.god {
+  background: linear-gradient(#fef08a, #facc15);
+}
+
+.ch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 8px;
+}
+
+.ch-item img {
+  align-self: center;
+}
+
+.ch-state {
+  padding: 1px 7px;
+  font: 700 12px/1.4 var(--mono);
+  color: var(--muted);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+}
+
+.ch-item[aria-checked="true"] {
+  border-color: #f9a8d4;
+  background: rgba(244, 114, 182, 0.24);
+}
+
+.ch-item[aria-checked="true"] .ch-state {
+  color: #1c1917;
+  background: #f9a8d4;
+  border-color: #f9a8d4;
+}
+
+html.ml-nav .cheats-btn:focus {
+  outline: 4px solid #3da5f4;
+  outline-offset: 2px;
+}
+
+.ch-note {
+  margin: 10px 0 0;
+  color: var(--accent);
+}
+
+.ch-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.ch-buttons > * {
+  flex: 1;
+  margin: 0;
+  padding: 0.5em;
+  font-size: 16px;
+}
+
+.ch-buttons .btn-primary {
+  flex: 2;
+}
+
+/* Locked super weapons stay readable, so players can see how long is left. */
+.wm-item.locked:disabled {
+  opacity: 0.75;
+}
+
+.wm-item.locked img {
+  filter: brightness(0.35);
+}
+
+.wm-item.locked .wm-ammo {
+  white-space: nowrap;
+}
+
+@media (max-height: 520px) {
+  .ch-grid {
+    gap: 6px;
+  }
+
+  .ch-item {
+    grid-template-rows: auto;
+    padding: 2px 6px;
+  }
+
+  .ch-item img {
+    grid-row: 1;
+    width: 30px;
+    height: 30px;
+  }
+
+  .ch-note {
+    margin-top: 5px;
+  }
+
+  .ch-buttons {
+    margin-top: 6px;
+  }
+
+  .ch-buttons > * {
+    padding: 0.35em;
+    font-size: 14px;
+  }
+
+  .pause-menu .pause-buttons {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .pause-menu #resume-btn {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+
+  .pause-menu .pause-buttons button {
+    font-size: 15px;
+  }
+}
+
+@media (max-height: 430px) {
+  /* Four things in two columns: players and level, then health and cheats. */
+  #start-form {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  #start-form fieldset {
+    grid-column: auto;
+  }
+
+  #start-form .cheats-btn {
+    justify-self: stretch;
+    justify-content: center;
+  }
+}
+
+/* Large and TV text: the same two columns, so the main button stays on screen. */
+html:is(.ml-text-large, .ml-tv) #start-form {
+  width: 94%;
+  grid-template-columns: 1fr 1fr;
+}
+
+html:is(.ml-text-large, .ml-tv) #start-form fieldset {
+  grid-column: auto;
+}
+
+html:is(.ml-text-large, .ml-tv) #start-form .tagline,
+html.ml-tv #start-form .lv-desc {
+  display: none;
+}
+
+html:is(.ml-text-large, .ml-tv) #start-form .cheats-btn {
+  justify-self: stretch;
+  justify-content: center;
+}

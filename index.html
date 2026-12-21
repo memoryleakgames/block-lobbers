@@ -53,7 +53,7 @@
           <a class="arcade-btn" id="arcade-btn" href="https://memoryleakgames.com/" title="Back to the arcade"
             aria-label="Back to the arcade (MemoryLeak Games)"><img src="https://memoryleakgames.com/brand/icons/icon-32.png" alt=""></a>
           <div class="hud-center-text">
-            <div class="terrain-name" id="terrain-name"></div>
+            <div class="terrain-name"><span id="terrain-name"></span> <span class="cheat-tag" id="cheat-tag" hidden>Cheats on</span></div>
             <div class="turn-label" id="turn-label"></div>
           </div>
         </div>
@@ -152,6 +152,15 @@
             </button>
           </fieldset>
 
+          <fieldset class="health-field">
+            <legend>Health</legend>
+            <div class="chips" id="health-chips"></div>
+          </fieldset>
+
+          <button type="button" class="cheats-btn" data-cheats aria-haspopup="dialog">
+            <img alt="" data-cheats-icon> <span>Cheats</span> <span class="cheats-count" data-cheats-count></span>
+          </button>
+
           <button type="submit" class="btn-primary">Next: pick characters <kbd>Enter</kbd></button>
 
           <p class="howto">
@@ -215,6 +224,17 @@
       <p class="wm-hint"><kbd>Esc</kbd> closes it</p>
     </dialog>
 
+    <!-- Cheats (start screen and pause menu). The buttons are made in main.js -->
+    <dialog class="weapon-menu cheats-menu" id="cheats-menu" aria-labelledby="cheats-title">
+      <h2 id="cheats-title">Cheats</h2>
+      <div class="ch-grid" id="ch-grid"></div>
+      <p class="ch-note" id="ch-note" role="status" hidden>Both players are in god mode, so nobody can lose. Quit from the pause menu when you're done.</p>
+      <div class="ch-buttons">
+        <button type="button" class="btn-secondary" id="cheats-off">All off</button>
+        <button type="button" class="btn-primary" id="cheats-done" data-ml-back>Done</button>
+      </div>
+    </dialog>
+
     <!-- How to play -->
     <dialog class="help" id="help" aria-labelledby="help-title">
       <h2 id="help-title">How to play</h2>
@@ -264,6 +284,7 @@
       <h2 id="pause-title">Paused</h2>
       <div class="pause-buttons">
         <button type="button" class="btn-primary" id="resume-btn" data-ml-back data-ml-default>Resume</button>
+        <button type="button" class="btn-secondary" data-cheats aria-haspopup="dialog">Cheats <span class="cheats-count" data-cheats-count></span></button>
         <button type="button" class="btn-secondary" data-help>How to play</button>
         <button type="button" class="btn-secondary" data-settings>Settings</button>
         <button type="button" class="btn-secondary" id="quit-btn">Quit to title</button>
