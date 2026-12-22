@@ -29,7 +29,7 @@ live in `../CLAUDE.md` and apply here too; this file only adds what is specific 
 - Build: none (files are served as-is)
 
 ## Project layout
-The site is "Block Lobbers", a turn-based two-player artillery game (kids lob
+The site is "Block Lobbers", a turn-based artillery game for two players, or one against the computer (kids lob
 rocks, bombs, fireworks and more at each other across destructible blocky terrain).
 - `index.html` - page markup: canvas, HUD, start, character select and end screens, weapon menu and help dialogs
 - `css/styles.css` - all styling (sizes use `cqw` so the UI scales with the game)
@@ -40,6 +40,7 @@ rocks, bombs, fireworks and more at each other across destructible blocky terrai
   block grid, level generators (designed on a 160x90 grid and scaled), cratering, level menu pictures
 - `js/tricks.js` - more `Game` methods: the newer weapons (whoopee, shrink, mound, snowball, cow, tornado, swap) and
   the level hazards (lava, ghost, train, jello wobble)
+- `js/computer.js` - the computer opponent (`LEVELS` sets how far it misses, `TASTE` which weapons it likes)
 - `js/weapons.js` - `WEAPONS` list in menu order, six per tab (ammo, kind, blast: crater / radius / damage / size,
   description), `WEAPON_TABS`, projectile sprites, menu icons
 - `js/characters.js` - playable characters (pixel drawings tinted with the team color), their speech-bubble
@@ -56,7 +57,7 @@ rocks, bombs, fireworks and more at each other across destructible blocky terrai
 
 Scripts are classic (non-module) scripts sharing a `window.Lobbers` namespace, so
 the game still works when `index.html` is opened directly from disk. Load order:
-audio, scenery, terrain, weapons, characters, game, tricks, input, share, main.
+audio, scenery, terrain, weapons, characters, game, tricks, computer, input, share, main.
 
 ## Game design decisions (agreed with owner)
 - v2 design doc (three updates: health and cheats, weapons and levels, computer opponent):
@@ -88,6 +89,11 @@ audio, scenery, terrain, weapons, characters, game, tricks, input, share, main.
   flattens the map, so the shooter wins (left standing on a pillar); Nuke (a distant missile launch, a very slow fall while both players say "oops.", then the blast) wipes out the whole map and launches both
   players, so everybody loses (draw). Both end the round immediately; the end screen explains what happened. Multi-blast weapons are tuned so a perfect hit is
   near a Bomb and an average one much less. Damage falls off linearly with distance.
+- One player (start screen, remembered in `lobbers.mode` and `lobbers.computer`): the computer always plays orange
+  (`pl.cpu`). It uses the real flight physics, then throws at a spot off target. In simulated matches it hits about
+  28% of its throws on easy, 47% on medium and 80% on hard. Easy never uses super weapons; medium and hard rarely do,
+  and only when losing. It thinks, shows its weapon in a thought bubble, aims, then throws. Anything a person can do on
+  their turn must check `game.canAct()`, so nobody can touch the computer's turn.
 - Cheats (start screen and pause menu, `setCheat`): god mode per player, giant, tiny (these two switch each other off),
   moon gravity, endless ammo (not supers), big booms, everything bounces, supers right away. They can change in the
   middle of a match, stay on for rematches, and are off again on every new visit. The duck bounces off god mode; a nuke

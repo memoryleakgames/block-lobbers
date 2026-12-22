@@ -1,7 +1,7 @@
 # Block Lobbers
 A [MemoryLeak Games](https://memoryleakgames.com/) title. **Play it at https://memoryleakgames.com/block-lobbers/**
 
-A turn-based two-player artillery game for kids. Each player picks a silly character,
+A turn-based artillery game for kids, for two players or one against the computer. Each player picks a silly character,
 stands on one side of a blocky landscape and takes turns lobbing things at the other.
 The ground breaks apart where shots land.
 
@@ -26,6 +26,7 @@ The pause button (or Esc) has cheats, settings and How to play, which shows thes
 **Aim assist** is at the top of the Cheats menu. Assist 0 shows a short aim line. Assist 1, 2 or 3 shows 30%, 60% or 90% of the exact flight path,
 and can be changed in the middle of a game.
 
+- Pick **1 player** to play against the computer (easy, medium or hard) or **2 players** to share a screen.
 - Pick **100, 150, 200 or 300 health** on the start screen. Take turns until someone runs out.
 - The **Cheats** button (start screen and pause menu) has god mode for either player, giant and tiny players,
   moon gravity, endless ammo and more.
