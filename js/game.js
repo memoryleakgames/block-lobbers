@@ -97,6 +97,7 @@
       this.particles = [];
       this.texts = [];
       this.bubbles = []; // speech bubbles: { pl, text, t, life }
+      this.cookies = []; // gingerbread men on the loose (see tricks.js)
       this.flashes = [];
       this.shake = 0;
       this.time = 0;
@@ -272,6 +273,9 @@
         hurtT: 0,
         winT: 0,
       }));
+      this.cookies = [];
+      this.smacked = false;
+      this.lavaMoved = false;
       this.placePlayers();
       this.placeLava();
       this.terrain.decorate(this.players);
@@ -516,7 +520,9 @@
       this.noTaunt = false;
       this.projs = [];
       this.specials = [];
-      if (w.kind === "jail") {
+      if (w.kind === "ginger") {
+        this.bakeCookie(p);
+      } else if (w.kind === "jail") {
         const foe = this.players[1 - p.i];
         this.specials.push({ type: "jail", foe, t: 0, y: Math.min(-20, foe.y - 500), vy: 200 });
         this.noTaunt = true;
@@ -699,6 +705,7 @@
       }
       this.updateLava(dt);
       this.updatePlayers(dt);
+      this.updateCookies(dt);
       this.updateEffects(dt);
       this.updateCamera(dt);
 
@@ -976,7 +983,9 @@
       // Big booms cheat: twice the reach and crater, same damage.
       const b = this.cheats.booms ? { ...blast, crater: blast.crater * 2, radius: blast.radius * 2 } : blast;
       const removed = this.terrain.carve(x, y, b.crater);
+      if (b.crater && this.terrain.knock(x, y, b.crater)) this.puff(x, y - 10, 8, "#d6c7ae", b.crater * 0.6);
       this.changed(x, y, b.crater);
+      this.tossCookies(x, y, b.radius);
 
       // Flying block debris.
       const count = Math.min(removed.length, 30 + b.size * 25);
@@ -1317,15 +1326,17 @@
 
     endTurn() {
       const p = this.players[this.cur];
-      if (!this.lavaMoved) {
+      if (!this.lavaMoved && !this.smacked) {
         p.turns += 1;
         this.unshrink(p);
       }
       const alive = this.players.filter((pl) => pl.life > 0);
       if (alive.length < 2) return this.finish(alive[0] || null);
       if (this.raiseLava()) return; // comes back here when it's done
-      this.lavaMoved = false;
       const next = this.players[1 - this.cur];
+      if (this.smackTime(next)) return; // so does this
+      this.lavaMoved = false;
+      this.smacked = false;
       if (next.jail === 2) {
         next.jail = 1; // misses this turn
         return this.startTurn(true);
@@ -1345,6 +1356,7 @@
       if (winner) {
         winner.winT = 0.001;
         if (winner.jail) this.openJail(winner);
+        for (const ck of this.cookies) this.say(ck, ck.foe === winner ? "lose" : "win", 1.2, 3);
         this.say(winner, "win", 0.5, 3.5);
         this.sound.win();
       } else {
@@ -1636,6 +1648,7 @@
       this.drawTrain(c);
       this.players.forEach((pl) => this.drawPlayer(c, pl));
       this.drawJails(c);
+      this.drawCookies(c);
       this.drawGhost(c);
       for (const p of this.projs) this.drawProj(c, p);
       for (const s of this.specials) this.drawSpecial(c, s);
@@ -2006,7 +2019,7 @@
         const fade = b.t > b.life - 0.3 ? (b.life - b.t) / 0.3 : 1;
         const w = c.measureText(b.text).width + 22;
         const x = clamp(pl.x, w / 2 + 6, W - w / 2 - 6);
-        const by = this.tagTop(pl) - 40;
+        const by = pl.cookie ? pl.y - 86 : this.tagTop(pl) - 40;
         c.save();
         c.globalAlpha = fade;
         c.translate(pl.x, by + 38);

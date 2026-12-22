@@ -85,6 +85,7 @@ The weapon menu has five tabs. PgUp / PgDn or a controller's bumpers change tab.
 | Weapon | What it does |
 | --- | --- |
 | Jail | A cage drops on the other player, and they miss a turn. No damage, and it works on god mode too |
+| Gingerbread Man | Bounces around for the rest of the match, and smacks the other player (5) at the start of each of their turns |
 | Giant Rubber Duck | Falls on the other player and squashes the whole map flat. **You win!** |
 | Nuke | Blows up the whole world. **Everybody loses!** |
 

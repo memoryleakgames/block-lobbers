@@ -262,6 +262,18 @@
     },
   };
 
+  // The gingerbread man (a super weapon, not a player): arrive, smack (every turn), roam (while
+  // the other player is aiming), boom (something blew up near him), win and lose.
+  LINES.ginger = {
+    arrive: ["Fresh out of the oven!", "Guess who's baked!", "Ding! I'm done!"],
+    smack: ["Snack attack!", "One tough cookie!", "Slapped by a snack!", "That's my gingersnap!", "Icing on the ouch!", "Smack! No milk needed!",
+      "Too fast for you!", "You've been battered!", "Hee hee! Crumbs on you!", "Extra spicy!", "Who's dunking who now?", "Bonk! Love, dessert.", "That was the sweet one!", "Freshly smacked!"],
+    roam: ["Can't dunk me!", "La la la, not a scratch!", "Take your time. I'm crunchy.", "Look at my buttons!", "Aim faster! I'm going stale!", "I can do this all match!", "Cookie dance! Cookie dance!", "Psst! I'm behind you! Kidding!"],
+    boom: ["Ha! Missed a crumb!", "Now I'm toasted!", "Warmer than my oven!", "I bounce, I don't crumble!"],
+    win: ["That's how we roll out!", "Sweet, sweet victory!"],
+    lose: ["Aw, crumbs.", "I need milk."],
+  };
+
   // Used when a character has no lines of their own for a moment.
   const DEFAULT_LINES = {
     hurt: ["Ouch!", "Hey!", "Ow!"],
@@ -280,7 +292,7 @@
   // order before any comes back.
   const bags = {};
   function characterLine(id, kind) {
-    const own = LINES[getCharacter(id).id] || {};
+    const own = LINES[id] || LINES[getCharacter(id).id];
     const list = own[kind] || DEFAULT_LINES[kind] || ["..."];
     const key = `${id}|${kind}`;
     const bag = bags[key] || (bags[key] = { left: [], last: "" });

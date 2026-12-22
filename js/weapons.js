@@ -84,6 +84,9 @@
     { id: "jail", name: "Jail", ammo: 1, kind: "jail", noAim: true, super: true,
       blast: { crater: 0, radius: 0, damage: 0, size: 0 },
       desc: "SUPER! Locks up the other player. They miss a turn!" },
+    { id: "ginger", name: "Gingerbread Man", ammo: 1, kind: "ginger", noAim: true, super: true,
+      blast: { crater: 0, radius: 0, damage: 5, size: 0 },
+      desc: "SUPER! Bounces around all match and smacks them every turn." },
     { id: "duck", name: "Giant Rubber Duck", ammo: 1, kind: "duck", noAim: true, super: true,
       blast: { crater: 0, radius: 0, damage: 100, size: 3 },
       desc: "SUPER! A giant duck squashes everything. You win!" },
@@ -99,7 +102,7 @@
     { id: "movers", name: "Movers", icon: "roller", size: 6 },
     { id: "sky", name: "From the sky", icon: "rain", size: 6 },
     { id: "tricks", name: "Tricks", icon: "swap", size: 4 },
-    { id: "supers", name: "Supers", icon: "duck", size: 3 },
+    { id: "supers", name: "Supers", icon: "duck", size: 4 },
   ];
 
   // Pixel maps for the super weapons (one letter per pixel, "." = empty).
@@ -134,6 +137,40 @@
     "..LGGG..",
     "...LG...",
   ];
+
+  // Gingerbread man: k edge, g cookie, d darker cookie, w icing, e eyes, m cheeky mouth,
+  // r and y candy buttons, T = the bow tie in the color of the player who sent him.
+  const GINGER = [
+    ".....kkkkkk.....",
+    "....kggggggk....",
+    "...kgwggggwgk...",
+    "...kgegggegdk...",
+    "...kgegggegdk...",
+    "...kgggggggdk...",
+    "...kgmgggmgdk...",
+    "....kgmmmgdk....",
+    ".kkkkTTgTTkkkk..",
+    "kgggggTTTggggdk.",
+    "kwggggTgTggggwk.",
+    "kggggggrggggddk.",
+    ".kkkkgggggdkkk..",
+    "....kggyggdk....",
+    "....kgggggdk....",
+    "...kgggrgggdk...",
+    "...kggggggddk...",
+    "..kggggkkgggdk..",
+    "..kwgwgk.kwgwdk.",
+    "..kggggk.kgggdk.",
+    "...kkkk...kkkk..",
+  ];
+  // Feet at x, y. s = pixel size, dir = 1 or -1, squish: under 1 = squashed flat, over 1 = stretched.
+  function drawGinger(c, x, y, s, dir, team = "#ef4444", squish = 1) {
+    c.save();
+    c.translate(Math.round(x), Math.round(y));
+    c.scale((dir || 1) * (2 - squish), squish);
+    drawMap(c, GINGER, { k: "#5b2f17", g: "#c67d3a", d: "#a5622b", w: "#fff7e6", e: "#2a1408", m: "#fff7e6", r: "#ef4444", y: "#4ade80", T: team }, -8 * s, 0, s, 1, 1);
+    c.restore();
+  }
 
   const COW = [
     "............H.H.",
@@ -417,6 +454,9 @@
           rect(rx + dx + (i % 2 ? 1 : -1), ry - 7 + i * 2.4, w, 2, i % 2 ? "#94a3b8" : "#e2e8f0");
         });
         break;
+      case "ginger":
+        drawGinger(c, x, y + 9, 0.88, 1);
+        break;
       case "jail":
         rect(rx - 8, ry - 8, 16, 3, "#64748b");
         rect(rx - 8, ry - 8, 16, 1, "#cbd5e1");
@@ -470,5 +510,5 @@
     return url;
   }
 
-  Object.assign(L, { WEAPONS, WEAPON_TABS, drawCow, drawPiano, drawSprite, drawDiscoBall, drawDuck, drawNuke, weaponIcon });
+  Object.assign(L, { WEAPONS, WEAPON_TABS, drawCow, drawGinger, drawPiano, drawSprite, drawDiscoBall, drawDuck, drawNuke, weaponIcon });
 })();
