@@ -146,6 +146,8 @@
   const weaponMenu = $("weapon-menu");
   const ammoText = (n) => (n === Infinity ? "∞" : `×${n}`);
 
+  const turnsText = (n) => `${n} ${n === 1 ? "turn" : "turns"}`;
+
   // Weapon menu: one button per weapon, with icon, name, ammo and a short description.
   const menuItems = L.WEAPONS.map((w, i) => {
     const b = document.createElement("button");
@@ -167,11 +169,15 @@
     if (game.state !== "aiming") return;
     const p = game.players[game.cur];
     menuItems.forEach((b, i) => {
-      const left = p.ammo[i];
-      b.querySelector(".wm-ammo").textContent = ammoText(left);
-      b.disabled = left <= 0;
+      const left = game.ammoLeft(p, i);
+      const wait = left > 0 ? game.turnsToUnlock(p, i) : 0; // super weapons start locked
+      b.querySelector(".wm-ammo").textContent = wait ? `🔒${wait}` : ammoText(left);
+      b.querySelector(".wm-desc").textContent = wait ? `Unlocks in ${turnsText(wait)}.` : L.WEAPONS[i].desc;
+      b.disabled = !game.canUse(p, i);
+      b.classList.toggle("locked", wait > 0);
       b.classList.toggle("selected", p.weapon === i);
-      b.setAttribute("aria-label", `${L.WEAPONS[i].name}, ${left === Infinity ? "unlimited" : left + " left"}`);
+      const state = wait ? `locked, unlocks in ${turnsText(wait)}` : left === Infinity ? "unlimited" : `${left} left`;
+      b.setAttribute("aria-label", `${L.WEAPONS[i].name}, ${state}`);
     });
     game.releaseKeys();
     fillPadHelp(); // the menu's hint names the controller's buttons
@@ -251,10 +257,13 @@
       const c = cards[i];
       set(c.name, "text", p.name);
       set(c.lifeNum, "text", String(p.life));
-      set(c.fill, "width", `${p.life}%`);
-      set(c.chip, "width", `${p.life}%`);
-      set(c.fill, "class:mid", p.life <= 60 && p.life > 30);
-      set(c.fill, "class:low", p.life <= 30);
+      const share = p.life / p.maxLife;
+      set(c.fill, "width", `${share * 100}%`);
+      set(c.chip, "width", `${share * 100}%`);
+      set(c.fill, "class:mid", share <= 0.6 && share > 0.3);
+      set(c.fill, "class:low", share <= 0.3);
+      set(c.fill, "class:god", game.isGod(p));
+      set(c.bar, "aria-valuemax", String(p.maxLife));
       set(c.bar, "aria-valuenow", String(p.life));
       set(c.bar, "aria-label", `${p.name} life`);
       set(c.el, "aria-label", p.name);
@@ -270,7 +279,7 @@
     const w = L.WEAPONS[p.weapon];
     set($("weapon-icon"), "src", L.weaponIcon(w.id));
     set($("weapon-name"), "text", w.name);
-    set($("weapon-ammo"), "text", ammoText(p.ammo[p.weapon]));
+    set($("weapon-ammo"), "text", ammoText(game.ammoLeft(p, p.weapon)));
     set($("weapon-btn"), "aria-label", `Weapon: ${w.name}. Click or press W to choose another.`);
     set($("angle-stat"), "class:dim", !!w.noAim);
     set($("power-stat"), "class:dim", !!(w.noAim || w.fixedSpeed));
@@ -333,6 +342,134 @@
 
   L.game = game; // handy for debugging from the browser console
 
+  // Health for both players, remembered in this browser.
+  let life = Number(store.get("lobbers.life", L.DEFAULT_LIFE));
+  if (!L.LIFE_OPTIONS.includes(life)) life = L.DEFAULT_LIFE;
+  L.LIFE_OPTIONS.forEach((n) => {
+    const label = document.createElement("label");
+    label.className = "chip";
+    label.innerHTML = `<input type="radio" name="life" value="${n}"><span>${n}</span>`;
+    const radio = label.querySelector("input");
+    radio.checked = n === life;
+    radio.addEventListener("change", () => {
+      life = n;
+      store.set("lobbers.life", life);
+    });
+    $("health-chips").appendChild(label);
+  });
+
+  // ---------- Cheats menu ----------
+  // Cheats stay on for rematches, but every visit starts without them.
+  const cheatsMenu = $("cheats-menu");
+
+  // Small pictures, so the menu works for players who can't read yet.
+  function cheatIcon(id) {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 48;
+    const c = cv.getContext("2d");
+    c.imageSmoothingEnabled = false;
+    const R = (col, x, y, w, h) => {
+      c.fillStyle = col;
+      c.fillRect(x, y, w, h);
+    };
+    const kid = (x, y, k, team, angle = 35) => {
+      c.save();
+      c.translate(x, y);
+      c.scale(k, k);
+      L.drawCharacter(c, "kid", team, 1, angle, false);
+      c.restore();
+    };
+    const sprite = (name, x, y, k, t = 0) => {
+      c.save();
+      c.translate(x, y);
+      c.scale(k, k);
+      L.drawSprite(c, name, 0, 0, t, -Math.PI / 4);
+      c.restore();
+    };
+    if (id === "god0" || id === "god1") {
+      kid(22, 47, 1.3, id === "god0" ? 0 : 1);
+      R("#facc15", 14, 2, 16, 2);
+      R("#facc15", 14, 6, 16, 2);
+      R("#facc15", 10, 4, 4, 2);
+      R("#facc15", 30, 4, 4, 2);
+    } else if (id === "giant") {
+      kid(20, 47, 1.65, 0);
+      kid(41, 47, 0.45, 1);
+    } else if (id === "tiny") {
+      kid(23, 40, 0.75, 1);
+      R("#facc15", 6, 42, 34, 2);
+    } else if (id === "moon") {
+      for (let y = -4; y < 4; y++) {
+        for (let x = -4; x < 4; x++) {
+          if ((x + 0.5) ** 2 + (y + 0.5) ** 2 > 17) continue;
+          R((x * 3 + y * 5) % 7 === 0 ? "#dea528" : "#fcd34d", 24 + x * 5, 24 + y * 5, 5, 5);
+        }
+      }
+    } else if (id === "ammo") {
+      for (const [x, y] of [[12, 32], [24, 32], [36, 32], [18, 21], [30, 21], [24, 10]]) sprite("rock", x, y, 1.3);
+    } else if (id === "booms") {
+      [["#ef4444", 20], ["#f97316", 14], ["#fde047", 8]].forEach(([col, r]) => {
+        R(col, 24 - r, 24 - r * 0.6, r * 2, r * 1.2);
+        R(col, 24 - r * 0.6, 24 - r, r * 1.2, r * 2);
+      });
+    } else if (id === "bounce") {
+      R("#8b6340", 0, 42, 48, 6);
+      R("#5eb248", 0, 40, 48, 3);
+      for (const [x, y] of [[4, 14], [9, 24], [14, 34], [20, 26], [25, 19], [31, 14]]) R("rgba(255,255,255,0.7)", x, y, 3, 3);
+      sprite("bouncer", 40, 11, 1.5);
+    } else {
+      L.drawDuck(c, 24, 42, 2.6, 1, false);
+    }
+    return cv.toDataURL();
+  }
+
+  const cheatItems = L.CHEATS.map((ch) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "wm-item ch-item";
+    b.setAttribute("role", "switch");
+    b.innerHTML =
+      `<img src="${cheatIcon(ch.id)}" alt=""><span class="wm-name">${ch.name}</span>` +
+      `<span class="ch-state" aria-hidden="true"></span><span class="wm-desc">${ch.desc}</span>`;
+    b.addEventListener("click", () => {
+      sound.unlock();
+      game.setCheat(ch.id, !game.cheats[ch.id]);
+      sound.select();
+      showCheats();
+    });
+    $("ch-grid").appendChild(b);
+    return b;
+  });
+  document.querySelectorAll("[data-cheats-icon]").forEach((img) => (img.src = cheatIcon("supers")));
+
+  function showCheats() {
+    L.CHEATS.forEach((ch, i) => {
+      const on = !!game.cheats[ch.id];
+      cheatItems[i].setAttribute("aria-checked", String(on));
+      cheatItems[i].querySelector(".ch-state").textContent = on ? "ON" : "OFF";
+    });
+    const count = L.CHEATS.filter((ch) => game.cheats[ch.id]).length;
+    document.querySelectorAll("[data-cheats-count]").forEach((el) => (el.textContent = count ? `${count} on` : ""));
+    $("cheat-tag").hidden = !count;
+    $("ch-note").hidden = !(game.cheats.god0 && game.cheats.god1);
+  }
+  showCheats();
+
+  document.querySelectorAll("[data-cheats]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      cheatsMenu.showModal();
+      cheatItems[0].focus();
+    })
+  );
+  $("cheats-done").addEventListener("click", () => cheatsMenu.close());
+  $("cheats-off").addEventListener("click", () => {
+    L.CHEATS.forEach((ch) => game.cheats[ch.id] && game.setCheat(ch.id, false));
+    showCheats();
+  });
+  cheatsMenu.addEventListener("click", (e) => {
+    if (e.target === cheatsMenu) cheatsMenu.close();
+  });
+
   function currentNames() {
     return nameInputs.map((input, i) => input.value.trim() || `Player ${i + 1}`);
   }
@@ -359,7 +496,7 @@
     hudBottom.hidden = false;
     touchControls.hidden = false;
     if (document.activeElement) document.activeElement.blur();
-    game.newGame(currentNames(), terrain, chars);
+    game.newGame(currentNames(), terrain, chars, life);
   }
 
   function showTitle() {
@@ -382,12 +519,12 @@
     sound.unlock();
     window.ML.input.settings.set({ sound: sound.muted });
   }
-  // On touch screens the sound button is just a speaker icon, to save space.
+  // On touch screens the sound button is just a speaker icon (drawn in the CSS), to save space.
   function showMute() {
     const touch = document.body.classList.contains("touch");
     muteBtn.setAttribute("aria-pressed", String(sound.muted));
     muteBtn.setAttribute("aria-label", sound.muted ? "Sound off" : "Sound on");
-    muteBtn.firstChild.textContent = touch ? (sound.muted ? "🔇 " : "🔊 ") : sound.muted ? "Sound off " : "Sound on ";
+    muteBtn.firstChild.textContent = touch ? "" : sound.muted ? "Sound off " : "Sound on ";
   }
   showMute();
   window.addEventListener("touchstart", showMute, { once: true, passive: true });
@@ -523,7 +660,7 @@
   for (const ev of ["touchend", "click", "pointerup"]) document.addEventListener(ev, () => sound.unlock(), true);
 
   window.addEventListener("keydown", (e) => {
-    if (help.open || levelMenu.open || pauseMenu.open || settingsDlg.open) return; // dialogs handle their own keys
+    if (help.open || levelMenu.open || pauseMenu.open || settingsDlg.open || cheatsMenu.open) return; // dialogs handle their own keys
     if (weaponMenu.open) {
       if (e.key === "w" || e.key === "W") weaponMenu.close();
       return;
@@ -612,7 +749,7 @@
   }
 
   function topDialog() {
-    return [settingsDlg, help, levelMenu, weaponMenu, pauseMenu].find((d) => d.open) || null;
+    return [settingsDlg, cheatsMenu, help, levelMenu, weaponMenu, pauseMenu].find((d) => d.open) || null;
   }
   const inGame = () => !hudTop.hidden && overScreen.hidden && titleScreen.hidden && charScreen.hidden;
 
@@ -631,6 +768,7 @@
     game.paused = false;
     if (document.activeElement) document.activeElement.blur();
   });
+  $("pause-btn").addEventListener("click", openPause); // the only way in on a touch screen
   $("resume-btn").addEventListener("click", () => pauseMenu.close());
   $("quit-btn").addEventListener("click", () => {
     pauseMenu.close();

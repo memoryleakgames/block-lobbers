@@ -383,6 +383,21 @@
       return removed;
     }
 
+    // Removes the blocks in a rectangle (pixels), so a giant player fits. Returns how many.
+    clearBox(px0, py0, px1, py1) {
+      let n = 0;
+      for (let y = Math.max(0, Math.floor(py0 / CELL)); y < Math.min(GH, Math.ceil(py1 / CELL)); y++) {
+        for (let x = Math.max(0, Math.floor(px0 / CELL)); x < Math.min(GW, Math.ceil(px1 / CELL)); x++) {
+          const i = y * GW + x;
+          if (!this.grid[i] || this.grid[i] === T.BEDROCK) continue;
+          this.grid[i] = T.AIR;
+          this.scorch[i] = 0;
+          n += 1;
+        }
+      }
+      return n;
+    }
+
     // Super weapons: removes every breakable block except the bottom `floor` rows and a
     // pillar of columns keepCx +/- keepHalf (where the winner stands). Returns the removed blocks.
     wipe(keepCx, keepHalf, floor) {

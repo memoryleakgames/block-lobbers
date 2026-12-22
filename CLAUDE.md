@@ -41,7 +41,8 @@ rocks, bombs, fireworks and more at each other across destructible blocky terrai
 - `js/characters.js` - playable characters (pixel drawings tinted with the team color), their speech-bubble
   lines (`say`, with `DEFAULT_LINES` as fallback), previews
 - `js/game.js` - game rules, physics, weapon behaviors, specials (air-drop plane, disco ball), damage,
-  effects, camera zoom and canvas rendering; tuning constants (`MAX_LIFE`, `GRAVITY`, `MAX_SPEED`, `MIN_ZOOM`) at the top
+  effects, camera zoom and canvas rendering; tuning constants (`LIFE_OPTIONS`, `SUPER_TURNS`, `GRAVITY`, `MAX_SPEED`, `MIN_ZOOM`) and the
+  `CHEATS` list at the top
 - `js/main.js` - DOM wiring: start screen, character select, HUD, weapon/level menus, keyboard, touch and
   mouse controls, fullscreen, end screen
 - `js/share.js` - copy of `site/brand/share.js`, the end screen's Share button (same file in every game that has it)
@@ -54,7 +55,10 @@ the game still works when `index.html` is opened directly from disk. Load order:
 audio, terrain, weapons, characters, game, main.
 
 ## Game design decisions (agreed with owner)
-- 2 players on one keyboard; 100 life each; play continues until someone runs out of life (no turn limit).
+- v2 design doc (three updates: health and cheats, weapons and levels, computer opponent):
+  https://claude.ai/artifact/R9tKucm2h5KwARySjBmuMF. No walking.
+- 2 players on one keyboard; life is 100, 150 (default), 200 or 300, picked on the start screen and remembered
+  (`lobbers.life`); play continues until someone runs out of life (no turn limit).
 - Flow: start screen (names, level picked from a menu with pictures, or Random) -> character select (9 characters, 2 female: Princess, Super Hero)
   -> game -> end screen (rematch keeps characters).
 - →/↑ raise angle, ←/↓ lower angle (angle is measured toward the opponent), numpad +/− (or main-keyboard +/−)
@@ -70,10 +74,17 @@ audio, terrain, weapons, characters, game, main.
   Sky Rain ×4 5×9, Roller ×5 28, Digger ×5 28, Timer Grenade ×5 30, Arrow ×6 22 (straight line),
   Big Boulder ×3 18 (huge crater), Firework ×1 30 (homes in after its peak), Air Drop ×2 3×18 (plane bombs the flare),
   Disco Ball ×1 22 lasers × 4 (no aiming, shooter immune).
-- Super weapons (×1 each, available from the start, no aiming): Giant Rubber Duck squashes the other player and
+- Super weapons (×1 each, no aiming; locked until that player has taken 3 turns, `turnsToUnlock`): Giant Rubber Duck squashes the other player and
   flattens the map, so the shooter wins (left standing on a pillar); Nuke (a distant missile launch, a very slow fall while both players say "oops.", then the blast) wipes out the whole map and launches both
   players, so everybody loses (draw). Both end the round immediately; the end screen explains what happened. Multi-blast weapons are tuned so a perfect hit is
   near a Bomb and an average one much less. Damage falls off linearly with distance.
+- Cheats (start screen and pause menu, `setCheat`): god mode per player, giant, tiny (these two switch each other off),
+  moon gravity, endless ammo (not supers), big booms, everything bounces, supers right away. They can change in the
+  middle of a match, stay on for rematches, and are off again on every new visit. The duck bounces off god mode; a nuke
+  leaves a god mode player standing (they win), and with both in god mode the match goes on. Player size is
+  `pl.scale`: use `hw(pl)`, `bodyH(pl)` and `shoulder(pl)`, never the raw constants. Anything that changes a shot's
+  flight must also be in the `predictPath` cache key.
+- Water: landing in it costs 10 life once, then the player floats in a rubber ring (`pl.floating`) and throws as usual.
 - Levels: Rolling Hills, Big Mountain, Canyon, Islands (water), Underground Caves (start inside caves, dig out),
   Castle Siege (low brick walls around each player; normal lobs clear them), The Great Wall (huge brick wall in the
   middle), Candy Land (cake/frosting blocks), Cheese Moon (half gravity, stars, Swiss-cheese holes).
@@ -84,7 +95,7 @@ audio, terrain, weapons, characters, game, main.
 - Map is 1152x648 (6 px blocks). When a shot will rise above the top, the camera zooms out (down to 0.4,
   anchored at the bottom center) and eases back in.
 - Aim line follows the exact predicted flight (`predictPath`, same `flyStep` physics as the real shot) up to first
-  contact. Aim assist level 0-3 (set in the info dialog, saved in localStorage, changeable mid-game):
+  contact. Aim assist level 0-3 (set at the top of the Cheats menu, not counted as a cheat, saved in localStorage, changeable mid-game):
   0 = short piece whose length grows with power, 1/2/3 = 30%/60%/90% of the flight. No arrowhead.
 - Pixel art (terrain, characters at 2x scale, effects) is drawn on the `#game` canvas; name tags,
   aim line, last-shot path, lasers and damage numbers are drawn crisp on the full-resolution `#overlay` canvas.
@@ -93,7 +104,7 @@ audio, terrain, weapons, characters, game, main.
 - Controllers, pause, Settings and TV (studio standard, Dec 2026): `js/input.js` is a copy of the studio helper
   (master `site/brand/input.js`; never load it from /brand/). Controller: D-pad/left stick up-down = angle,
   left-right = power, bottom button = fire, bumpers = weapon, top button = weapon menu, left trigger = fine,
-  Start = pause, Select = how to play. Esc/P/Start open the pause menu (Resume, How to play, Settings, Quit to title).
+  Start = pause, Select = how to play. Esc/P/Start and the pause button in the bottom bar (the only way in on touch) open the pause menu (Resume, Cheats, How to play, Settings, Quit to title).
   Two players taking turns: a device belongs to the player who first uses it on their turn, so with two controllers
   (or keyboard + controller) nobody can move on the other's turn; one shared device still works for both.
   Sound, volume, text size, motion, shake, swap and rumble are the shared settings (`ml.settings`); the old

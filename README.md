@@ -22,11 +22,15 @@ slingshot: the direction is the angle and the distance is the power). Use the â–
 for small steps and the big FIRE button to throw. On Android, â›¶ goes full screen. On any phone,
 "Add to Home Screen" makes it open full screen like an app.
 
-The (i) button in the game shows these instructions and the **aim assist** setting.
-Assist 0 shows a short aim line. Assist 1, 2 or 3 shows 30%, 60% or 90% of the exact flight path,
+The pause button (or Esc) has cheats, settings and How to play, which shows these instructions.
+**Aim assist** is at the top of the Cheats menu. Assist 0 shows a short aim line. Assist 1, 2 or 3 shows 30%, 60% or 90% of the exact flight path,
 and can be changed in the middle of a game.
 
-- Each player has **100 life**. Take turns until someone runs out.
+- Pick **100, 150, 200 or 300 health** on the start screen. Take turns until someone runs out.
+- The **Cheats** button (start screen and pause menu) has god mode for either player, giant and tiny players,
+  moon gravity, endless ammo and more.
+- The two super weapons unlock after you have taken three turns.
+- Fall in the water and you lose 10 health, then float in a rubber ring.
 - A closer hit does more damage. A direct hit does the most.
 - If the ground under a player is blown away, they fall, and a long fall hurts.
 - High shots make the camera zoom out so you can follow them.
