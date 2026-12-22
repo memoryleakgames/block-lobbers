@@ -251,6 +251,7 @@
       if (s.type === "cow") this.updateCow(s, dt);
       else if (s.type === "tornado") this.updateTornado(s, dt);
       else if (s.type === "swap") this.updateSwap(s);
+      else if (s.type === "jail") this.updateJail(s, dt);
       else return false;
       return true;
     },
@@ -303,6 +304,7 @@
           s.y0 = s.y;
           this.sound.fart(1.3);
           this.explode(s.x - s.dir * 18, s.y - 10, s.blast, null);
+          this.smellIt(s.x);
           this.texts.push({ x: clamp(s.x, 120, W - 120), y: s.y - 70, text: "PFFFFRRRT!", color: "#bef264", t: 0, big: true, life: 2 });
           for (let i = 0; i < 3; i++) this.puff(s.x - s.dir * 24, s.y - 12, 16, ["#a3e635", "#84cc16", "#d9f99d"][i], 46);
         }
@@ -315,6 +317,77 @@
         s.y += (ground - s.y) * Math.min(1, dt * 9);
         if (s.x < -60 || s.x > W + 60) s.done = true;
       }
+    },
+
+    // Everybody has something to say about the cow. The closest nose goes first.
+    smellIt(x) {
+      this.noTaunt = true;
+      const noses = this.players.filter((pl) => pl.life > 0).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
+      noses.forEach((pl, i) => this.say(pl, "fart", 0.25 + i * 0.9, 2.6));
+    },
+
+    // ---------- Jail (super) ----------
+
+    // A cage falls on the other player. pl.jail counts down: 2 = their next turn is skipped,
+    // 1 = skipped, and the door opens when their turn comes around again (see endTurn).
+    updateJail(s, dt) {
+      const foe = s.foe;
+      if (!s.landed) {
+        s.vy += 1500 * dt;
+        s.y += s.vy * dt;
+        if (s.y < foe.y) return;
+        s.landed = true;
+        s.t = 0;
+        foe.jail = 2;
+        this.shake = 9;
+        this.sound.clang();
+        this.dust(foe.x - 20 * foe.scale, foe.y, 8);
+        this.dust(foe.x + 20 * foe.scale, foe.y, 8);
+        this.texts.push({ x: clamp(foe.x, 200, W - 200), y: H * 0.32, text: "LOCKED UP!", color: "#fde047", t: 0, huge: true, life: 1.8 });
+        this.hooks.onAnnounce(`${foe.name} is in jail and misses a turn.`);
+        this.say(foe, "jail", 0.5, 2.6);
+      }
+      if (s.t > 2.4) s.done = true;
+    },
+
+    openJail(pl) {
+      pl.jail = 0;
+      this.sound.unlock();
+      this.puff(pl.x, pl.y - 27 * pl.scale, 12, "#cbd5e1", 20 * pl.scale);
+      for (let i = 0; i < 8; i++) {
+        this.particles.push({
+          kind: "debris", x: pl.x + (i - 3.5) * 7 * pl.scale, y: pl.y - rand(20, 50) * pl.scale, vx: (i - 3.5) * 40, vy: rand(-300, -160),
+          size: 5, color: i % 2 ? [148, 163, 184] : [203, 213, 225], t: 0, life: rand(0.8, 1.3),
+        });
+      }
+    },
+
+    // The cage around a player, bars in front. y = the bottom of the cage.
+    drawCage(c, pl, y) {
+      const k = pl.scale;
+      const u = Math.max(1, Math.round(2 * k)); // one art pixel
+      const half = 13 * u;
+      const h = Math.round((L.getCharacter(pl.char).top + 3) * 2 * k);
+      const x = Math.round(pl.x);
+      const R = (dx, dy, w, hh, col) => {
+        c.fillStyle = col;
+        c.fillRect(x + dx, Math.round(y) + dy, w, hh);
+      };
+      for (let i = 0; i <= 5; i++) {
+        const bx = -half + Math.round((i * (half * 2 - 2 * u)) / 5);
+        R(bx, -h, 2 * u, h, "#94a3b8");
+        R(bx, -h, u, h, "#e2e8f0");
+      }
+      for (const [dy, hh] of [[-h - u, 3 * u], [-3 * u, 3 * u]]) {
+        R(-half - u, dy, half * 2 + 2 * u, hh, "#475569");
+        R(-half - u, dy, half * 2 + 2 * u, u, "#94a3b8");
+      }
+      R(-2 * u, -Math.round(h * 0.42), 5 * u, 4 * u, "#facc15"); // padlock
+      R(0, -Math.round(h * 0.42) + u, u, 2 * u, "#713f12");
+    },
+
+    drawJails(c) {
+      for (const pl of this.players) if (pl.jail && !pl.blown && !pl.squash && !pl.ash) this.drawCage(c, pl, this.playerY(pl));
     },
 
     updateTornado(s, dt) {
@@ -640,6 +713,10 @@
           c.fillRect(Math.round((s.x + sway + u * half) / 2) * 2 - 4, Math.round(y / 2) * 2 - 6, 8, 3);
         }
         c.globalAlpha = 1;
+        return true;
+      }
+      if (s.type === "jail") {
+        if (!s.landed) this.drawCage(c, s.foe, s.y);
         return true;
       }
       if (s.type === "swap") {

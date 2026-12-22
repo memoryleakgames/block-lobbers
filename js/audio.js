@@ -268,6 +268,19 @@
       [1100, 930, 780, 650, 540, 450].forEach((f, i) => this.tone({ freq: f, to: f * 0.8, dur: 0.09, vol: 0.09, delay: i * 0.07 }));
     }
 
+    // Jail door: a heavy clang that rings.
+    clang() {
+      this.noise({ dur: 0.12, vol: 0.3, from: 2600, to: 500 });
+      for (const [f, v] of [[196, 0.2], [523, 0.1], [811, 0.07], [1240, 0.04]]) this.tone({ freq: f, to: f * 0.98, dur: 0.7, type: "triangle", vol: v });
+    }
+
+    // Key turns, door squeaks open.
+    unlock() {
+      this.tone({ freq: 900, to: 700, dur: 0.05, vol: 0.1 });
+      this.tone({ freq: 1200, to: 1000, dur: 0.05, vol: 0.1, delay: 0.1 });
+      this.tone({ freq: 420, to: 760, dur: 0.35, type: "sawtooth", vol: 0.05, delay: 0.2 });
+    }
+
     swap() {
       this.tone({ freq: 300, to: 1300, dur: 0.22, type: "sine", vol: 0.16 });
       this.tone({ freq: 1300, to: 300, dur: 0.22, type: "sine", vol: 0.16, delay: 0.2 });

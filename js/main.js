@@ -156,8 +156,8 @@
 
   const turnsText = (n) => `${n} ${n === 1 ? "turn" : "turns"}`;
 
-  // Weapon menu: four tabs of six weapons, so it fits a small phone without scrolling.
-  const PER_TAB = L.WEAPONS.length / L.WEAPON_TABS.length;
+  // Weapon menu: tabs of up to six weapons, so it fits a small phone without scrolling.
+  const tabOf = L.WEAPON_TABS.flatMap((tab, i) => Array(tab.size).fill(i)); // weapon -> tab
   let weaponTab = 0;
   const tabButtons = L.WEAPON_TABS.map((tab, i) => {
     // Not a <button>, so arrow keys and the D-pad stay on the weapons. Tabs have their own keys.
@@ -174,7 +174,7 @@
   function showWeaponTab(i) {
     weaponTab = (i + tabButtons.length) % tabButtons.length;
     tabButtons.forEach((b, k) => b.setAttribute("aria-selected", String(k === weaponTab)));
-    menuItems.forEach((b, k) => (b.hidden = Math.floor(k / PER_TAB) !== weaponTab));
+    menuItems.forEach((b, k) => (b.hidden = tabOf[k] !== weaponTab));
   }
   // Next or previous tab (bumpers, PgUp / PgDn), with the first usable weapon focused.
   function turnWeaponTab(dir) {
@@ -217,7 +217,7 @@
     });
     game.releaseKeys();
     fillPadHelp(); // the menu's hint names the controller's buttons
-    showWeaponTab(Math.floor(p.weapon / PER_TAB));
+    showWeaponTab(tabOf[p.weapon]);
     weaponMenu.showModal();
     menuItems[p.weapon].focus();
   }

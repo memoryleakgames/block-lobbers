@@ -38,13 +38,13 @@ rocks, bombs, fireworks and more at each other across destructible blocky terrai
   junk per level) and `Painter`, which draws the ground at half size (576x324, shown at 2x)
 - `js/terrain.js` - map size (`W`, `H`, `CELL`), `THEMES` (the levels: name, description, gravity and rules),
   block grid, level generators (designed on a 160x90 grid and scaled), cratering, level menu pictures
-- `js/tricks.js` - more `Game` methods: the newer weapons (whoopee, shrink, mound, snowball, cow, tornado, swap) and
+- `js/tricks.js` - more `Game` methods: the newer weapons (whoopee, shrink, mound, snowball, cow, tornado, swap, jail) and
   the level hazards (lava, ghost, train, jello wobble)
 - `js/computer.js` - the computer opponent (`LEVELS` sets how far it misses, `TASTE` which weapons it likes)
-- `js/weapons.js` - `WEAPONS` list in menu order, six per tab (ammo, kind, blast: crater / radius / damage / size,
+- `js/weapons.js` - `WEAPONS` list in menu order, tab by tab (ammo, kind, blast: crater / radius / damage / size,
   description), `WEAPON_TABS`, projectile sprites, menu icons
 - `js/characters.js` - playable characters (pixel drawings tinted with the team color), their speech-bubble
-  lines (`say`, with `DEFAULT_LINES` as fallback), previews
+  lines (`LINES`, with `DEFAULT_LINES` as fallback), previews
 - `js/game.js` - game rules, physics, weapon behaviors, specials (air-drop plane, disco ball), damage,
   effects, camera zoom and canvas rendering; tuning constants (`LIFE_OPTIONS`, `SUPER_TURNS`, `GRAVITY`, `MAX_SPEED`, `MIN_ZOOM`) and the
   `CHEATS` list at the top
@@ -81,18 +81,21 @@ audio, scenery, terrain, weapons, characters, game, tricks, computer, input, sha
   Disco Ball ×1 22 lasers × 4 (no aiming, shooter immune), Piano Drop ×2 35, Snowball ×4 10-35 (grows as it rolls),
   Cow ×3 30 (wanders, farts, trots off), Whoopee Cushion ×3 5 + fall, Tornado ×2 15 + fall, Shrink Ray ×2 (half size
   and half damage for the target's next two turns), Block Bomb ×4 (builds a mound), Swap ×2 (no aiming).
-- Weapon menu: four tabs of six, no scrolling at 700x260. Adding a weapon means keeping the tabs even (`PER_TAB`).
+- Weapon menu: five tabs, no scrolling at 700x260. Each tab holds up to six weapons (`size` in `WEAPON_TABS`; the sizes
+  must add up to the number of weapons).
   Tabs aren't buttons on purpose, so arrows and the D-pad stay on the weapons; PgUp/PgDn and bumpers turn tabs.
 - After removing blocks, call `game.changed(x, y, r)`: it redraws, updates the aim line and drops loose trees.
   A buried player always keeps an air pocket (`keepAir`).
 - Super weapons (×1 each, no aiming; locked until that player has taken 3 turns, `turnsToUnlock`): Giant Rubber Duck squashes the other player and
   flattens the map, so the shooter wins (left standing on a pillar); Nuke (a distant missile launch, a very slow fall while both players say "oops.", then the blast) wipes out the whole map and launches both
-  players, so everybody loses (draw). Both end the round immediately; the end screen explains what happened. Multi-blast weapons are tuned so a perfect hit is
+  players, so everybody loses (draw). These two end the round immediately; the end screen explains what happened. Multi-blast weapons are tuned so a perfect hit is
   near a Bomb and an average one much less. Damage falls off linearly with distance.
+- Jail (super, the owner's kids' idea): a cage drops on the other player, who misses one turn (`pl.jail`, handled in
+  `endTurn`), so the thrower goes again. No damage, and it works on god mode.
 - One player (start screen, remembered in `lobbers.mode` and `lobbers.computer`): the computer always plays orange
   (`pl.cpu`). It uses the real flight physics, then throws at a spot off target. In simulated matches it hits about
-  28% of its throws on easy, 47% on medium and 80% on hard. Easy never uses super weapons; medium and hard rarely do,
-  and only when losing. It thinks, shows its weapon in a thought bubble, aims, then throws. Anything a person can do on
+  28% of its throws on easy, 47% on medium and 80% on hard. Easy never uses super weapons; medium and hard may use
+  the jail any time, and rarely the duck or nuke when losing. It thinks, shows its weapon in a thought bubble, aims, then throws. Anything a person can do on
   their turn must check `game.canAct()`, so nobody can touch the computer's turn.
 - Cheats (start screen and pause menu, `setCheat`): god mode per player, giant, tiny (these two switch each other off),
   moon gravity, endless ammo (not supers), big booms, everything bounces, supers right away. They can change in the
@@ -109,7 +112,8 @@ audio, scenery, terrain, weapons, characters, game, tricks, computer, input, sha
   low shots), Jello World (shots sink in first, soft falls). Hazards aren't in the aim line, because they move.
   Caves and moon draw a dark back wall where ground was dug out.
 - Speech bubbles: characters react when hurt, when a shot misses them (taunt), when they fall, hit themselves
-  or win; during the nuke both say "oops.".
+  or win, when a hit bounces off god mode, when they're jailed or let out, and always after the cow (`keep` bubbles aren't
+  talked over). During the nuke both say "oops.". A line doesn't come back until the others for that moment have been used.
 - Terrain redraws only the area around a crater (`markDirty`), which keeps phones smooth.
 - Map is 1152x648 (6 px blocks). When a shot will rise above the top, the camera zooms out (down to 0.4,
   anchored at the bottom center) and eases back in.

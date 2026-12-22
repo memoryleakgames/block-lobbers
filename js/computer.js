@@ -111,7 +111,7 @@
       return list;
     },
 
-    // Super weapons end the match on the spot, so they stay rare. Easy never uses them.
+    // The duck and the nuke end the match on the spot, so they stay rare. Easy never uses supers.
     // Medium and hard only reach for the duck when they're losing, and hard would rather
     // blow up the world than lose.
     wantsSuper(p, foe) {
@@ -120,6 +120,8 @@
       const duck = indexOf("duck");
       const nuke = indexOf("nuke");
       const losing = foe.life - p.life > p.maxLife * 0.25 && share < 0.5;
+      const jail = indexOf("jail");
+      if (!foe.jail && this.canUse(p, jail) && Math.random() < (p.cpu === "hard" ? 0.2 : 0.12)) return jail;
       if (losing && this.canUse(p, duck) && Math.random() < (p.cpu === "hard" ? 0.2 : 0.08)) return duck;
       if (p.cpu === "hard" && share <= 0.15 && losing && this.canUse(p, nuke) && Math.random() < 0.2) return nuke;
       return -1;

@@ -67,7 +67,7 @@
     { id: "tornado", name: "Tornado", ammo: 2, kind: "tornado",
       blast: { crater: 12, radius: 0, damage: 15, size: 1 },
       desc: "Tears along the ground and tosses players." },
-    // Tricks and supers
+    // Tricks
     { id: "whoopee", name: "Whoopee Cushion", ammo: 3, kind: "whoopee",
       blast: { crater: 0, radius: 80, damage: 5, size: 1 },
       desc: "Launches whoever is near into the air." },
@@ -80,7 +80,10 @@
     { id: "swap", name: "Swap", ammo: 2, kind: "swap", noAim: true,
       blast: { crater: 0, radius: 0, damage: 0, size: 0 },
       desc: "You and the other player trade places." },
-    // Super weapons: they wipe out the whole map and end the round on the spot.
+    // Super weapons. The duck and the nuke wipe out the whole map and end the round on the spot.
+    { id: "jail", name: "Jail", ammo: 1, kind: "jail", noAim: true, super: true,
+      blast: { crater: 0, radius: 0, damage: 0, size: 0 },
+      desc: "SUPER! Locks up the other player. They miss a turn!" },
     { id: "duck", name: "Giant Rubber Duck", ammo: 1, kind: "duck", noAim: true, super: true,
       blast: { crater: 0, radius: 0, damage: 100, size: 3 },
       desc: "SUPER! A giant duck squashes everything. You win!" },
@@ -89,12 +92,14 @@
       desc: "SUPER! Blows up the whole world. Everybody loses!" },
   ];
 
-  // The weapon menu's tabs. Each shows the next six weapons of the list above.
+  // The weapon menu's tabs. Each shows the next `size` weapons of the list above (six at most:
+  // more won't fit a small phone).
   const WEAPON_TABS = [
-    { id: "booms", name: "Booms", icon: "bomb" },
-    { id: "movers", name: "Movers", icon: "roller" },
-    { id: "sky", name: "From the sky", icon: "rain" },
-    { id: "tricks", name: "Tricks and supers", icon: "swap" },
+    { id: "booms", name: "Booms", icon: "bomb", size: 6 },
+    { id: "movers", name: "Movers", icon: "roller", size: 6 },
+    { id: "sky", name: "From the sky", icon: "rain", size: 6 },
+    { id: "tricks", name: "Tricks", icon: "swap", size: 4 },
+    { id: "supers", name: "Supers", icon: "duck", size: 3 },
   ];
 
   // Pixel maps for the super weapons (one letter per pixel, "." = empty).
@@ -411,6 +416,14 @@
         [[-7, 14], [-6, 12], [-4, 9], [-3, 7], [-1, 4], [0, 2]].forEach(([dx, w], i) => {
           rect(rx + dx + (i % 2 ? 1 : -1), ry - 7 + i * 2.4, w, 2, i % 2 ? "#94a3b8" : "#e2e8f0");
         });
+        break;
+      case "jail":
+        rect(rx - 8, ry - 8, 16, 3, "#64748b");
+        rect(rx - 8, ry - 8, 16, 1, "#cbd5e1");
+        rect(rx - 8, ry + 5, 16, 3, "#475569");
+        for (let i = 0; i < 4; i++) rect(rx - 7 + i * 4, ry - 5, 2, 10, i % 2 ? "#94a3b8" : "#cbd5e1");
+        rect(rx - 2, ry - 1, 5, 4, "#facc15");
+        rect(rx, ry, 1, 2, "#713f12");
         break;
       case "swap":
         rect(rx - 7, ry - 4, 10, 2, "#60a5fa");
