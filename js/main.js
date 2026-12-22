@@ -519,12 +519,12 @@
     sound.unlock();
     window.ML.input.settings.set({ sound: sound.muted });
   }
-  // On touch screens the sound button is just a speaker icon, to save space.
+  // On touch screens the sound button is just a speaker icon (drawn in the CSS), to save space.
   function showMute() {
     const touch = document.body.classList.contains("touch");
     muteBtn.setAttribute("aria-pressed", String(sound.muted));
     muteBtn.setAttribute("aria-label", sound.muted ? "Sound off" : "Sound on");
-    muteBtn.firstChild.textContent = touch ? (sound.muted ? "🔇 " : "🔊 ") : sound.muted ? "Sound off " : "Sound on ";
+    muteBtn.firstChild.textContent = touch ? "" : sound.muted ? "Sound off " : "Sound on ";
   }
   showMute();
   window.addEventListener("touchstart", showMute, { once: true, passive: true });

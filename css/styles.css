@@ -1264,12 +1264,46 @@ body.portrait .page {
 
 /* Touch screens: a more compact bottom bar so it fits between the on-screen buttons. */
 body.touch .hud-bottom {
+  left: 43.5%; /* the middle of the space between the angle buttons and FIRE */
+  max-width: 70%; /* never under those buttons: a long weapon name is cut short instead */
   gap: 0.5em;
   padding: 0.35em 0.5em;
 }
 
 body.touch .weapon-btn {
-  min-width: 9.5em;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+body.touch .hud-bottom > :not(.weapon-btn) {
+  flex: none;
+}
+
+body.touch .weapon-btn .w-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+body.touch .weapon-btn .w-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* TV text on a phone: the power number and the weapon's picture are enough. */
+html.ml-tv body.touch :is(.power-bar, .hud-bottom .caret) {
+  display: none;
+}
+
+html.ml-text-large body.touch .hud-bottom {
+  max-width: 68%;
+}
+
+html.ml-tv body.touch .hud-bottom {
+  left: 43%;
+  gap: 0.4em;
+  max-width: 63%;
 }
 
 body.touch .power-bar {
@@ -1813,9 +1847,50 @@ html:is(.ml-text-large, .ml-tv) #start-form .cheats-btn {
 .pause-btn::before {
   content: "";
   display: block;
-  width: 0.7em;
-  height: 0.8em;
+  box-sizing: border-box; /* the bars are the side borders, so they count toward the width */
+  width: 0.76em;
+  height: 0.86em;
   margin: 0 auto;
   border: solid currentColor;
-  border-width: 0 0.24em;
+  border-width: 0 0.26em;
+}
+
+/* On touch screens, sound, pause and full screen are one matching set, sized for a thumb. */
+body.touch .hud-bottom :is(.mute-btn, .fs-btn) {
+  display: grid;
+  place-content: center;
+  width: 2.7em;
+  height: 2.7em;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-radius: 0.4em;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 1em;
+}
+
+body.touch .hud-bottom .fs-btn[hidden] {
+  display: none;
+}
+
+html.ml-tv body.touch .hud-bottom :is(.mute-btn, .fs-btn) {
+  width: 2em;
+  height: 2em;
+}
+
+/* Sound icon, drawn here too: phones draw the speaker emoji dim and gray. */
+body.touch .mute-btn {
+  --spk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9v6h4l6 5V4L7 9z'/%3E%3Cpath d='M16 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+body.touch .mute-btn[aria-pressed="true"] {
+  --spk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9v6h4l6 5V4L7 9z'/%3E%3Cpath d='M16.5 9l5 6M21.5 9l-5 6' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+body.touch .hud-bottom .mute-btn::before {
+  content: "";
+  width: 1.4em;
+  height: 1.4em;
+  background: currentColor;
+  -webkit-mask: var(--spk) center / contain no-repeat;
+  mask: var(--spk) center / contain no-repeat;
 }
