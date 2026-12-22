@@ -5,7 +5,7 @@
   "use strict";
 
   const L = window.Lobbers;
-  const { W, H, CELL, GW, Game, drawSprite, drawCow, drawPiano } = L;
+  const { W, H, CELL, GW, Game, drawSprite, drawCow, drawGinger, drawPiano, TEAMS } = L;
 
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -252,6 +252,7 @@
       else if (s.type === "tornado") this.updateTornado(s, dt);
       else if (s.type === "swap") this.updateSwap(s);
       else if (s.type === "jail") this.updateJail(s, dt);
+      else if (s.type === "ginger") s.done = s.t > 2.6; // time to say hello
       else return false;
       return true;
     },
@@ -324,6 +325,129 @@
       this.noTaunt = true;
       const noses = this.players.filter((pl) => pl.life > 0).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
       noses.forEach((pl, i) => this.say(pl, "fart", 0.25 + i * 0.9, 2.6));
+    },
+
+    // ---------- Gingerbread man (super) ----------
+
+    // He hops around for the rest of the match (this.cookies) and smacks the player he was sent
+    // after at the start of each of their turns. Nothing can stop him.
+    bakeCookie(p) {
+      const foe = this.players[1 - p.i];
+      const ck = { cookie: true, char: "ginger", owner: p, foe, x: p.x, y: p.y - 50 * p.scale, vx: 0, vy: 0, dir: foe.x > p.x ? 1 : -1, land: 0, stuck: 0, leap: null, quiet: 9 };
+      ck.vx = ck.dir * 110;
+      ck.vy = -Math.sqrt(2 * this.g * 90);
+      this.cookies.push(ck);
+      this.specials.push({ type: "ginger", t: 0 });
+      this.noTaunt = true;
+      this.sound.giggle();
+      this.puff(ck.x, ck.y - 20, 14, "#fde7c7", 16);
+      this.say(ck, "arrive", 0.5, 2.2);
+      this.hooks.onAnnounce(`A gingerbread man will smack ${foe.name} every turn.`);
+    },
+
+    // Called at the end of a turn, for the player who is up next. Returns true while he does it.
+    smackTime(next) {
+      if (this.smacked) return false;
+      const mine = this.cookies.filter((ck) => ck.foe === next);
+      if (!mine.length) return false;
+      this.smacked = true;
+      for (const ck of mine) ck.leap = { t: 0, x: ck.x, y: ck.y, hit: false };
+      this.sound.boing();
+      this.state = "resolving";
+      this.resolveT = 0;
+      this.resolveWait = 1.6;
+      return true;
+    },
+
+    updateCookies(dt) {
+      for (const ck of this.cookies) {
+        ck.land = Math.max(0, ck.land - dt * 5);
+        ck.quiet -= dt;
+        if (ck.leap) {
+          this.leapCookie(ck, dt);
+          continue;
+        }
+        if (ck.quiet < 0 && this.state === "aiming" && this.players[this.cur] === ck.foe) {
+          ck.quiet = rand(9, 15);
+          this.say(ck, "roam", 0, 2.4);
+        }
+        ck.vy = Math.min(ck.vy + this.g * dt, 700);
+        const nx = ck.x + ck.vx * dt;
+        if (nx < 24 || nx > W - 24 || this.terrain.solidAt(nx + Math.sign(ck.vx) * 10, ck.y - 14)) {
+          ck.vx *= -1;
+          ck.stuck += 1;
+        } else ck.x = nx;
+        if (ck.vy < 0) {
+          ck.y += ck.vy * dt; // up through anything: he's a cookie, not a physicist
+          continue;
+        }
+        for (let dy = ck.vy * dt; dy > 0; dy -= 1) {
+          if (this.footing(ck.x, ck.y)) {
+            this.hopCookie(ck);
+            break;
+          }
+          ck.y += Math.min(1, dy);
+        }
+        if (ck.y > H) ck.y = H - 14;
+      }
+    },
+
+    hopCookie(ck) {
+      ck.y = this.above(ck.x, ck.y);
+      ck.land = 1;
+      // Higher hops when he keeps bumping into walls, so he gets out of any hole.
+      const up = ck.stuck > 1 ? Math.min(260, 60 + ck.stuck * 35) : rand(16, 62);
+      ck.stuck = Math.max(0, ck.stuck - 0.5);
+      ck.vy = -Math.sqrt(2 * this.g * up);
+      if (Math.random() < 0.22) ck.vx *= -1;
+      ck.vx = (Math.sign(ck.vx) || 1) * rand(45, 120);
+    },
+
+    // One big jump that always reaches the other player, wherever they are.
+    leapCookie(ck, dt) {
+      const { leap, foe } = ck;
+      leap.t += dt;
+      const u = Math.min(1, leap.t / 0.75);
+      const side = leap.x < foe.x ? -1 : 1;
+      const tx = foe.x + side * 20 * foe.scale;
+      const ty = foe.y - 22 * foe.scale;
+      ck.vx = -side; // look at them
+      ck.x = leap.x + (tx - leap.x) * u;
+      ck.y = leap.y + (ty - leap.y) * u - Math.sin(u * Math.PI) * 110;
+      if (u < 1) return;
+      ck.leap = null;
+      this.sound.slap();
+      this.shake = Math.max(this.shake, 4);
+      this.sparkle(foe.x, foe.y - 40 * foe.scale, 10, ["#fde047", "#ffffff", "#c67d3a"]);
+      this.texts.push({ x: clamp(foe.x - side * 74, 60, W - 60), y: foe.y - 44 * foe.scale, text: "SMACK!", color: "#fdba74", t: 0, big: true });
+      // He does the talking, so they don't get a word in.
+      const quiet = this.turnSuper;
+      this.turnSuper = true;
+      this.damage(foe, L.WEAPONS.find((w) => w.id === "ginger").blast.damage, "");
+      this.turnSuper = quiet;
+      const away = foe.x + side * 260 < 40 || foe.x + side * 260 > W - 40 ? -side : side; // not into the edge
+      ck.vx = away * rand(200, 240);
+      ck.vy = -Math.sqrt(2 * this.g * 40);
+      ck.quiet = rand(6, 11);
+      this.say(ck, "smack", 0.55, 2.4);
+    },
+
+    // A blast nearby sends him flying, and he thinks it's funny.
+    tossCookies(x, y, r) {
+      for (const ck of this.cookies) {
+        if (ck.leap || Math.hypot(ck.x - x, ck.y - 18 - y) > r + 24) continue;
+        ck.vy = -Math.sqrt(2 * this.g * 130);
+        ck.vx = (ck.x < x ? -1 : 1) * rand(120, 190);
+        if (ck.quiet < 8) this.say(ck, "boom", 0.3, 2);
+        ck.quiet = rand(9, 13);
+      }
+    },
+
+    drawCookies(c) {
+      for (const ck of this.cookies) {
+        const squish = ck.land > 0 ? 1 - ck.land * 0.28 : ck.vy < -120 ? 1.08 : 1;
+        drawGinger(c, ck.x, ck.y + 1, 2, Math.sign(ck.vx) || 1, TEAMS[ck.owner.i].main, squish);
+      }
     },
 
     // ---------- Jail (super) ----------
@@ -715,6 +839,7 @@
         c.globalAlpha = 1;
         return true;
       }
+      if (s.type === "ginger") return true; // drawn by drawCookies
       if (s.type === "jail") {
         if (!s.landed) this.drawCage(c, s.foe, s.y);
         return true;

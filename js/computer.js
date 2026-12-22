@@ -122,6 +122,8 @@
       const losing = foe.life - p.life > p.maxLife * 0.25 && share < 0.5;
       const jail = indexOf("jail");
       if (!foe.jail && this.canUse(p, jail) && Math.random() < (p.cpu === "hard" ? 0.2 : 0.12)) return jail;
+      const ginger = indexOf("ginger");
+      if (this.canUse(p, ginger) && Math.random() < (p.cpu === "hard" ? 0.25 : 0.15)) return ginger;
       if (losing && this.canUse(p, duck) && Math.random() < (p.cpu === "hard" ? 0.2 : 0.08)) return duck;
       if (p.cpu === "hard" && share <= 0.15 && losing && this.canUse(p, nuke) && Math.random() < 0.2) return nuke;
       return -1;

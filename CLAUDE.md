@@ -38,7 +38,8 @@ rocks, bombs, fireworks and more at each other across destructible blocky terrai
   junk per level) and `Painter`, which draws the ground at half size (576x324, shown at 2x)
 - `js/terrain.js` - map size (`W`, `H`, `CELL`), `THEMES` (the levels: name, description, gravity and rules),
   block grid, level generators (designed on a 160x90 grid and scaled), cratering, level menu pictures
-- `js/tricks.js` - more `Game` methods: the newer weapons (whoopee, shrink, mound, snowball, cow, tornado, swap, jail) and
+- `js/tricks.js` - more `Game` methods: the newer weapons (whoopee, shrink, mound, snowball, cow, tornado, swap, jail,
+  gingerbread man) and
   the level hazards (lava, ghost, train, jello wobble)
 - `js/computer.js` - the computer opponent (`LEVELS` sets how far it misses, `TASTE` which weapons it likes)
 - `js/weapons.js` - `WEAPONS` list in menu order, tab by tab (ammo, kind, blast: crater / radius / damage / size,
@@ -92,10 +93,15 @@ audio, scenery, terrain, weapons, characters, game, tricks, computer, input, sha
   near a Bomb and an average one much less. Damage falls off linearly with distance.
 - Jail (super, the owner's kids' idea): a cage drops on the other player, who misses one turn (`pl.jail`, handled in
   `endTurn`), so the thrower goes again. No damage, and it works on god mode.
+- Gingerbread man (super, also the kids' idea): `game.cookies`. Hops around until the match ends and can't be stopped;
+  does 5 damage at the start of each turn of the player he was sent after (`smackTime`, called from `endTurn`).
+- Backgrounds must never look like something you can blow up (owner, Dec 2026): each level's `mist` in `LOOKS` washes out
+  the far background, and only solid ground has strong colors and the dark 2 px outline. Craters show it: check a new
+  level with a few holes in it. Trees, gravestones and the like don't stop shots, but blasts take them out (`knock`).
 - One player (start screen, remembered in `lobbers.mode` and `lobbers.computer`): the computer always plays orange
   (`pl.cpu`). It uses the real flight physics, then throws at a spot off target. In simulated matches it hits about
   28% of its throws on easy, 47% on medium and 80% on hard. Easy never uses super weapons; medium and hard may use
-  the jail any time, and rarely the duck or nuke when losing. It thinks, shows its weapon in a thought bubble, aims, then throws. Anything a person can do on
+  the jail or gingerbread man any time, and rarely the duck or nuke when losing. It thinks, shows its weapon in a thought bubble, aims, then throws. Anything a person can do on
   their turn must check `game.canAct()`, so nobody can touch the computer's turn.
 - Cheats (start screen and pause menu, `setCheat`): god mode per player, giant, tiny (these two switch each other off),
   moon gravity, endless ammo (not supers), big booms, everything bounces, supers right away. They can change in the

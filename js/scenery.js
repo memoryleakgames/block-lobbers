@@ -465,7 +465,7 @@
         for (let ox = -1; ox <= 1; ox++) {
           const r = 1.5 + 4 * hash(gx + ox + 31, gy + oy);
           const q = Math.hypot(x - (gx + ox + hash(gx + ox, gy + oy)) * s, y - (gy + oy + hash(gx + ox + 77, gy + oy)) * s);
-          if (q < r) c = mix(c, palette[palette.length - 1], y < (gy + oy + hash(gx + ox + 77, gy + oy)) * s ? 0.75 : 0.45);
+          if (q < r) c = mix(c, palette[3], y < (gy + oy + hash(gx + ox + 77, gy + oy)) * s ? 0.75 : 0.4); // dimples, lighter than real holes
           else if (q < r + 1) c = mix(c, WHITE, 0.25);
         }
       }
@@ -776,8 +776,11 @@
   const EVERYDAY = ["floppy", "tape", "shell", "bone", "pad", "phone"];
   const fillAll = (types, fn) => Object.fromEntries(types.map((t) => [t, fn]));
 
+  // mist = [color, how much]: washes out the far background, so that only ground you can blow
+  // up has strong colors and a dark outline. A level's background must never look like its ground.
   const LOOKS = {
     hills: {
+      mist: ["#d8f1fb", 0.45],
       sky: DAY, clouds: PUFF, outline: "#2f1d2b",
       extras: (sky) => sunDisc(sky, 462, 46, 17, cols("#fffbe0", "#ffe98a")),
       far(pic) {
@@ -792,6 +795,7 @@
     },
 
     mountain: {
+      mist: ["#dcebfa", 0.5],
       sky: cols("#2c62b8", "#3f7fd0", "#5f9ee2", "#8abdee", "#b3d8f6", "#d8edfb", "#f2f8fb"), clouds: PUFF, outline: "#1d2338",
       extras: (sky) => sunDisc(sky, 90, 50, 15, cols("#fffbe6", "#fff0b0")),
       far(pic) {
@@ -809,6 +813,7 @@
     },
 
     canyon: {
+      mist: ["#ffd79a", 0.62],
       sky: cols("#4b3a86", "#7b4a93", "#b85a8a", "#e87468", "#f99a58", "#ffc46b", "#ffe59c"), clouds: cols("#ffd9a0", "#f7a978", "#d97f7c"), outline: "#3d1c2c",
       extras: (sky) => sunDisc(sky, 288, 128, 34, cols("#fff3c4", "#ffe08a")),
       far: (pic) => farButtes(pic, [cols("#d98a6c", "#c97a66"), cols("#b9605a", "#a5504f")], hex("#ffc46b")),
@@ -819,6 +824,7 @@
     },
 
     islands: {
+      mist: ["#d9f6f7", 0.25],
       sky: cols("#1f8fd6", "#36a9e4", "#58c2ee", "#86d8f4", "#b2e9f7", "#d9f6f7", "#fbfbe4"), clouds: PUFF, outline: "#33261f",
       extras: (sky) => sunDisc(sky, 492, 42, 18, cols("#fffce2", "#ffe98a")),
       far(pic) {
@@ -841,6 +847,7 @@
     },
 
     caves: {
+      mist: ["#a9b8d2", 0.4],
       sky: cols("#232a56", "#344277", "#4d6197", "#7186b2", "#9aabc9", "#c1ccdc", "#e0e4e4"), clouds: cols("#cfd7e6", "#a9b5cf", "#8593b6"), outline: "#15132b",
       extras(sky) { stars(sky, 70, 90); bigMoon(sky, 480, 54, 20); },
       far(pic) {
@@ -854,6 +861,7 @@
     },
 
     castle: {
+      mist: ["#f6e2dc", 0.5],
       sky: cols("#4f6fc4", "#7389d2", "#9da5de", "#c8bfe2", "#ead3dc", "#fae3cf", "#fff3d6"), clouds: cols("#fff6ec", "#f6d9dc", "#d9bbd6"), outline: "#2b1e30",
       extras: (sky) => sunDisc(sky, 104, 66, 18, cols("#fff8dc", "#ffe2a0")),
       far(pic) {
@@ -876,6 +884,7 @@
     },
 
     wall: {
+      mist: ["#eef0e4", 0.62],
       sky: cols("#3f7fc0", "#5f9ccf", "#86b8dc", "#b0d0e2", "#d8e2dc", "#f3ead0", "#fff2cc"), clouds: cols("#fffaf0", "#f3e6d6", "#d9cbc6"), outline: "#33201f",
       extras: (sky) => sunDisc(sky, 480, 46, 17, cols("#fffbe0", "#ffe390")),
       far(pic) {
@@ -897,6 +906,7 @@
     },
 
     candy: {
+      mist: ["#fff0f4", 0.55],
       sky: cols("#e06fb0", "#ee8cc0", "#f7a8cd", "#fcc3d8", "#ffdce4", "#fff0ea", "#fffaf0"), clouds: cols("#ffffff", "#ffe3f1", "#f7bfdc"), outline: "#4a1f35",
       extras: (sky) => sunDisc(sky, 480, 56, 18, cols("#fffbe6", "#ffe9a8")),
       far(pic) {
@@ -923,6 +933,7 @@
     },
 
     moon: {
+      mist: ["#2f376d", 0.25],
       sky: cols("#060818", "#0a0e26", "#111637", "#191f49", "#232a5c", "#2f376d", "#3d467c"), outline: "#4a2a1a",
       extras(sky) { stars(sky, 260, 250); planet(sky, 118, 72, 30); },
       far(pic) {
@@ -937,6 +948,7 @@
     },
 
     volcano: {
+      mist: ["#d9603c", 0.5],
       sky: cols("#1c1028", "#331535", "#571d3e", "#8a2b3f", "#c0453a", "#ea7038", "#ffab4d"), clouds: cols("#6b4454", "#4d2f45", "#352036"), outline: "#120a16",
       far(pic) {
         farPeaks(pic, { base: 200, amp: 70, n: 5, rock: cols("#74374c", "#5e2c45") });
@@ -950,6 +962,7 @@
     },
 
     bouncy: {
+      mist: ["#e8f5fb", 0.6],
       sky: cols("#3b8fe8", "#55a6f2", "#75bbf7", "#9bd0fa", "#c0e3fb", "#e2f3fb", "#fff8e8"), clouds: PUFF, outline: "#3b1650",
       extras: (sky) => sunDisc(sky, 420, 50, 17, cols("#fffbe0", "#ffe98a")),
       far(pic) {
@@ -969,6 +982,7 @@
     },
 
     haunted: {
+      mist: ["#8f74b8", 0.5],
       sky: cols("#120d2e", "#1d1545", "#2e1f61", "#46307c", "#644692", "#8761a2", "#ad80aa"), clouds: cols("#6a5694", "#4c3d78", "#352a5c"), outline: "#120c22",
       extras(sky) { stars(sky, 150, 180); bigMoon(sky, 420, 76, 36); },
       far(pic) {
@@ -1020,7 +1034,7 @@
         sky.ball(118, 73, 4, cols("#fff3a8", "#ffd84a", "#ffd84a", "#ffd84a"), 1, 0.3);
       },
       far(pic) {
-        layer(pic, () => 214, (x, y, d) => (d < 2 ? [255, 250, 240] : d < 16 ? [232, 222, 208] : d < 18 ? [170, 150, 140] : [150, 100, 70]));
+        layer(pic, () => 214, (x, y, d) => (d < 2 ? [255, 250, 240] : d < 16 ? [232, 222, 208] : d < 18 ? [150, 168, 182] : x % 24 < 2 ? [150, 178, 192] : [176, 202, 212]));
       },
       ground: { [T.FLOOR]: planks(cols("#dba066", "#c78a54", "#b07446", "#7a4a34")), [T.RUG]: rug, [T.TOY]: (x, y) => PIECES[T.TOY](x % 24, y % 24, { w: 24, h: 24, n: Math.floor(hash(Math.floor(x / 24), Math.floor(y / 24)) * 999) }) },
       caps: {},
@@ -1029,6 +1043,7 @@
     },
 
     jello: {
+      mist: ["#eefaf2", 0.5],
       sky: cols("#4fbfae", "#6fd0bc", "#93dfcb", "#b7ecd8", "#d8f6e4", "#f2fbe9", "#fff6da"), clouds: cols("#ffffff", "#f2fff6", "#c8efdf"), outline: "#5a1548",
       extras: (sky) => sunDisc(sky, 120, 56, 18, cols("#fffbe0", "#ffe9a0")),
       far(pic) {
@@ -1038,7 +1053,7 @@
           for (let k = 0; k < 40; k++) for (let o = -26 + Math.floor(k * 0.55); o <= 26 - k * 0.55; o++) pic.put(x + o, 132 + k, k < 5 ? [255, 255, 255] : o < -14 + k * 0.5 ? mix(hex(c), WHITE, 0.5) : hex(c));
           pic.rect(x - 2, 172, 5, 26, [226, 244, 250]); pic.rect(x - 14, 196, 29, 4, [226, 244, 250]);
         }
-        farHills(pic, { base: 208, amp: 22, n: 4, col: cols("#f7a8b8", "#ffc4cc"), haze: hex("#f2fbe9"), patch: 2 });
+        farHills(pic, { base: 208, amp: 22, n: 4, col: cols("#a9c8ee", "#c2dbf6"), haze: hex("#f2fbe9"), patch: 2 });
       },
       ground: fillAll([T.JELLO, T.WHIP], jello(cols("#ff4f6d", "#ff9238", "#ffd23d", "#5fd068", "#4ab4f0", "#a878f0"))),
       caps: { [T.WHIP]: { c: cols("#ffd0da", "#ff8a9e", "#ff6a84", "#ff4f6d"), depth: 4, tuft: 0 } },
@@ -1153,18 +1168,34 @@
       }
     }
 
+    // A blast (at lx, ly with radius r, half-size pixels) also takes out what stands nearby.
+    // Returns how many things went.
+    knock(lx, ly, r) {
+      const before = this.props.length;
+      this.props = this.props.filter((p) => {
+        const dx = Math.max(p.x + p.pic.w * 0.25 - lx, 0, lx - p.x - p.pic.w * 0.75);
+        const dy = Math.max(p.y - ly, 0, ly - p.y - p.pic.h);
+        if (Math.hypot(dx, dy) > r) return true;
+        this.redrawAlso(p.x, p.y, p.pic.w, p.pic.h);
+        return false;
+      });
+      return before - this.props.length;
+    }
+
+    // Adds a picture's area to what the next partial redraw covers.
+    redrawAlso(x, y, w, h) {
+      const a = { x0: Math.floor(x / C), y0: Math.floor(y / C), x1: Math.ceil((x + w) / C), y1: Math.ceil((y + h) / C) };
+      const e = this.extra;
+      this.extra = e ? { x0: Math.min(e.x0, a.x0), y0: Math.min(e.y0, a.y0), x1: Math.max(e.x1, a.x1), y1: Math.max(e.y1, a.y1) } : a;
+    }
+
     // After blocks were removed: things that lost their ground go. Returns the junk that was
     // dug up ({ canvas, x, y } in game pixels), so the game can send it flying.
     settle() {
       const g = this.t.grid;
-      const grow = (x, y, w, h) => {
-        const a = { x0: Math.floor(x / C), y0: Math.floor(y / C), x1: Math.ceil((x + w) / C), y1: Math.ceil((y + h) / C) };
-        const e = this.extra;
-        this.extra = e ? { x0: Math.min(e.x0, a.x0), y0: Math.min(e.y0, a.y0), x1: Math.max(e.x1, a.x1), y1: Math.max(e.y1, a.y1) } : a;
-      };
       this.props = this.props.filter((p) => {
         if (g[p.row * GW + p.cx]) return true;
-        grow(p.x, p.y, p.pic.w, p.pic.h);
+        this.redrawAlso(p.x, p.y, p.pic.w, p.pic.h);
         return false;
       });
       const out = [];
@@ -1172,7 +1203,7 @@
         const cx = Math.floor((j.x + j.pic.w / 2) / C);
         const cy = Math.floor((j.y + j.pic.h / 2) / C);
         if (g[cy * GW + cx]) return true;
-        grow(j.x, j.y, j.pic.w, j.pic.h);
+        this.redrawAlso(j.x, j.y, j.pic.w, j.pic.h);
         out.push({ canvas: j.pic.canvas(), x: (j.x + j.pic.w / 2) * 2, y: (j.y + j.pic.h / 2) * 2 });
         return false;
       });
@@ -1201,10 +1232,15 @@
           if (!type) {
             const wall = t.back && t.back[i];
             if (wall) this.texture(cx, cy, wall);
+            // A second dark pixel around everything solid, outside its edge.
+            const oUp = cy > 0 && g[i - GW], oDown = cy < GH - 1 && g[i + GW], oLeft = cx > 0 && g[i - 1], oRight = cx < GW - 1 && g[i + 1];
             for (let sy = 0; sy < C; sy++) {
               for (let sx = 0; sx < C; sx++) {
                 const p = (cy * C + sy) * LW + cx * C + sx;
-                if (wall) {
+                if ((oUp && sy === 0) || (oDown && sy === 2) || (oLeft && sx === 0) || (oRight && sx === 2)) {
+                  d[p * 4] = line[0]; d[p * 4 + 1] = line[1]; d[p * 4 + 2] = line[2];
+                  d[p * 4 + 3] = 255;
+                } else if (wall) {
                   d[p * 4] = mat[p * 3] * backShade; d[p * 4 + 1] = mat[p * 3 + 1] * backShade; d[p * 4 + 2] = mat[p * 3 + 2] * (backShade + 0.08);
                   d[p * 4 + 3] = 255;
                 } else d[p * 4 + 3] = 0;
@@ -1326,7 +1362,12 @@
 
   function makeFar(id) {
     const pic = new Pic(LW, LH);
-    LOOKS[id].far(pic);
+    const { far, mist } = LOOKS[id];
+    far(pic);
+    if (mist) {
+      const c = hex(mist[0]);
+      for (let i = 0; i < pic.d.length; i += 4) if (pic.d[i + 3]) for (let k = 0; k < 3; k++) pic.d[i + k] += (c[k] - pic.d[i + k]) * mist[1];
+    }
     return pic.canvas();
   }
 

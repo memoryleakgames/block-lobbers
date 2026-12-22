@@ -281,6 +281,16 @@
       this.tone({ freq: 420, to: 760, dur: 0.35, type: "sawtooth", vol: 0.05, delay: 0.2 });
     }
 
+    // The gingerbread man's slap.
+    slap() {
+      this.noise({ dur: 0.07, vol: 0.4, filter: "highpass", from: 1800, to: 900 });
+      this.tone({ freq: 320, to: 120, dur: 0.09, type: "triangle", vol: 0.25 });
+    }
+
+    giggle() {
+      [880, 990, 880, 1100, 990].forEach((f, i) => this.tone({ freq: f, to: f * 1.15, dur: 0.06, type: "sine", vol: 0.09, delay: i * 0.085 }));
+    }
+
     swap() {
       this.tone({ freq: 300, to: 1300, dur: 0.22, type: "sine", vol: 0.16 });
       this.tone({ freq: 1300, to: 300, dur: 0.22, type: "sine", vol: 0.16, delay: 0.2 });

@@ -158,6 +158,11 @@
       return this.painter.settle();
     }
 
+    // A blast at (px, py): trees, gravestones and the like nearby go too.
+    knock(px, py, r) {
+      return this.painter.knock(px / 2, py / 2, r / 2);
+    }
+
     // Color of a removed block ({ x, y, t } in pixels), for flying debris.
     colorOf(b) {
       return this.painter.color(Math.floor(b.x / CELL), Math.floor(b.y / CELL), b.t);
