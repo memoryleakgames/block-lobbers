@@ -4,7 +4,7 @@
   "use strict";
 
   const L = window.Lobbers;
-  const { W, H, CELL, GW, GH, BASE, THEMES, Terrain, WEAPONS, drawSprite, drawDiscoBall, drawDuck, drawNuke, drawCharacter, getCharacter } = L;
+  const { W, H, CELL, GW, GH, LW, LH, THEMES, Terrain, WEAPONS, drawSprite, drawDiscoBall, drawDuck, drawNuke, drawCharacter, getCharacter } = L;
 
   const GRAVITY = 320; // pixels per second squared
   const MAX_SPEED = 640; // launch speed at 100 power
@@ -84,9 +84,9 @@
       this.sound = sound;
       this.hooks = hooks;
 
-      this.bgCanvas = this.makeLayer(W * 3, H); // far hills, wide enough for zooming out
-      this.terrainCanvas = this.makeLayer(W, H);
-      this.edgeCanvas = this.makeLayer(CELL * 2, H);
+      // The scenery is drawn at half size and shown at 2x, like the characters.
+      this.terrainCanvas = this.makeLayer(LW, LH);
+      this.edgeCanvas = this.makeLayer(LW, LH); // a darker copy, mirrored past the map edges
 
       this.state = "title"; // title | aiming | flying | resolving | over
       this.players = [];
@@ -110,7 +110,9 @@
       this.assist = 0; // aim assist level 0-3 (how much of the flight path to show)
       this.terrainVersion = 0;
 
+      this.throwPower = 1; // 0.5 while the thrower is shrunk
       this.setupMap("hills");
+      this.terrain.decorate([]);
 
       this.lastFrame = performance.now();
       this.acc = 0;
@@ -130,6 +132,20 @@
       this.dirty = d
         ? { x0: Math.min(d.x0, a.x0), y0: Math.min(d.y0, a.y0), x1: Math.max(d.x1, a.x1), y1: Math.max(d.y1, a.y1) }
         : a;
+    }
+
+    // Call after blocks were removed around (px, py): redraws there, lets things that lost
+    // their ground go, and sends dug-up treasures flying.
+    changed(px, py, r) {
+      this.markDirty(px, py, r);
+      this.terrainVersion += 1;
+      this.wobbleGround();
+      for (const j of this.terrain.settle()) {
+        this.particles.push({
+          kind: "junk", canvas: j.canvas, x: j.x, y: j.y, vx: rand(-90, 90), vy: rand(-300, -200),
+          rot: 0, vr: rand(-7, 7), size: 1, t: 0, life: rand(1.8, 2.4),
+        });
+      }
     }
 
     makeLayer(w, h) {
@@ -167,10 +183,8 @@
       this.setGravity();
       for (const pl of this.players) {
         const old = pl.scale;
-        pl.scale = this.playerScale();
-        if (pl.scale === old) continue;
-        if (pl.floating) pl.y = this.terrain.waterY + FLOAT_DEPTH * pl.scale;
-        this.makeRoom(pl);
+        this.rescale(pl);
+        if (pl.scale !== old && this.state === "aiming") this.keepAir(pl);
       }
       // A weapon the player was holding may have just become unavailable.
       for (const pl of this.players) if (!this.canUse(pl, pl.weapon)) pl.weapon = 0;
@@ -178,6 +192,19 @@
 
     playerScale() {
       return this.cheats.giant ? 2 : this.cheats.tiny ? 0.5 : 1;
+    }
+
+    // Applies the size cheats and the shrink ray.
+    rescale(pl) {
+      pl.scale = Math.max(0.3, this.playerScale() * (pl.shrunk ? 0.5 : 1));
+      if (pl.floating) pl.y = this.floatY(pl);
+      this.makeRoom(pl);
+    }
+
+    // Where a floating player's feet are: below the water line, or up on a rock in the lava.
+    floatY(pl) {
+      const t = this.terrain;
+      return t.waterY ? t.waterY + FLOAT_DEPTH * pl.scale : t.lavaY - 4 * pl.scale;
     }
 
     isGod(pl) {
@@ -190,8 +217,7 @@
       const w = 15 * pl.scale;
       const h = 72 * pl.scale;
       if (!this.terrain.clearBox(pl.x - w, pl.y - h, pl.x + w, pl.y)) return;
-      this.markDirty(pl.x, pl.y - h / 2, h / 2 + w);
-      this.terrainVersion += 1;
+      this.changed(pl.x, pl.y - h / 2, h / 2 + w);
     }
 
     // ---------- Ammo and super weapon locks ----------
@@ -224,7 +250,10 @@
         life,
         maxLife: life,
         scale: this.playerScale(),
-        floating: false, // in the water, in a rubber ring
+        floating: false, // in the water, in a rubber ring (or on a rock in the lava)
+        shrunk: 0, // own turns left at half size
+        ash: 0, // seconds since the lava got them
+        vx: 0,
         godT: 0,
         // Angle above the ground toward the other player: 0 = flat, 90 = straight up,
         // over 90 = leaning backwards.
@@ -241,6 +270,11 @@
         winT: 0,
       }));
       this.placePlayers();
+      this.placeLava();
+      this.terrain.decorate(this.players);
+      this.wobble = 0;
+      this.ghostFull = 0;
+      this.throwPower = 1;
       this.projs = [];
       this.specials = [];
       this.beams = [];
@@ -292,6 +326,7 @@
     startTurn() {
       const p = this.players[this.cur];
       this.state = "aiming";
+      this.players.forEach((pl) => this.keepAir(pl));
       if (!this.canUse(p, p.weapon)) p.weapon = 0;
       const unlocked = p.turns === SUPER_TURNS && !this.cheats.supers;
       this.hooks.onBanner(`${p.name}'s turn`, unlocked ? "Super weapons unlocked!" : `Turn ${p.turns + 1}`, this.cur);
@@ -353,7 +388,7 @@
       let sa = (Math.atan2(-dy, dx) * 180) / Math.PI; // 0 = right, 90 = up
       if (sa < 0) sa = sa < -90 ? 180 : 0; // pulling to aim downward: use flat
       const before = Math.round(p.angle) * 1000 + Math.round(p.power);
-      p.angle = clamp(p.i === 0 ? sa : 180 - sa, 0, 180);
+      p.angle = clamp(this.facing(p) > 0 ? sa : 180 - sa, 0, 180);
       p.power = clamp(len / 2.6, 5, 100);
       if (Math.round(p.angle) * 1000 + Math.round(p.power) !== before) this.sound.tick();
     }
@@ -413,9 +448,16 @@
 
     // ---------- Firing ----------
 
+    // Which way the other player is: 1 = right, -1 = left. (Swap and tornadoes change it.)
+    facing(pl) {
+      const foe = this.players[1 - pl.i];
+      if (!foe || foe.x === pl.x || pl.blown || foe.blown) return pl.i === 0 ? 1 : -1;
+      return foe.x > pl.x ? 1 : -1;
+    }
+
     // Direction in screen terms: 0 = right, 90 = up, 180 = left.
     screenAngle(pl) {
-      return pl.i === 0 ? Math.round(pl.angle) : 180 - Math.round(pl.angle);
+      return this.facing(pl) > 0 ? Math.round(pl.angle) : 180 - Math.round(pl.angle);
     }
 
     // A new projectile leaving player p's hand. Has no side effects, so the aim
@@ -448,7 +490,8 @@
 
     // How often a shot bounces off the ground before it goes off. (Grenades always bounce.)
     bouncesFor(kind, own = 0) {
-      return own + (this.cheats.bounce && kind !== "grenade" ? 1 : 0);
+      if (kind === "grenade") return own;
+      return own + (this.cheats.bounce ? 1 : 0) + (this.theme.extraBounce ? 1 : 0);
     }
 
     fire() {
@@ -461,6 +504,8 @@
       if (this.ammoLeft(p, p.weapon) !== Infinity) p.ammo[p.weapon] -= 1;
       this.hitThisTurn = new Set(); // who got hurt by this shot (for reactions)
       this.turnSuper = !!w.super;
+      this.throwPower = p.shrunk ? 0.5 : 1;
+      this.noTaunt = false;
       this.projs = [];
       this.specials = [];
       if (w.super) {
@@ -480,13 +525,19 @@
       } else if (w.kind === "disco") {
         this.specials.push({ type: "disco", shooter: p, w, phase: "down", t: 0, x: W / 2, y: -60, spin: 0, fired: 0, next: 0 });
         this.sound.disco();
+      } else if (w.kind === "swap") {
+        this.specials.push({ type: "swap", t: 0 });
+        this.noTaunt = true;
+        this.sound.shrink();
       } else if (w.kind === "triple") {
         for (const off of [-5, 0, 5]) this.projs.push(this.makeProj(p, w, off, off === 0));
         this.sound.fire();
       } else {
         this.projs.push(this.makeProj(p, w, 0, true));
-        this.sound.fire();
+        if (w.kind === "shrink") this.sound.zap();
+        else this.sound.fire();
         if (w.kind === "firework") this.sound.whistle();
+        if (w.kind === "cow") this.sound.moo();
       }
       this.state = "flying";
       this.keys.clear();
@@ -543,7 +594,9 @@
         const nx = q.x + (q.vx * dt) / n;
         const ny = q.y + (q.vy * dt) / n;
         if (nx < -60 || nx > W + 60 || ny > H + 60 || ny < -3000) return { type: "out", x: nx, y: ny };
-        if (t.waterY && ny >= t.waterY) return { type: "water", x: nx, y: t.waterY };
+        if (t.wetAt(nx, ny)) return { type: "water", x: nx, y: t.wetY };
+        const block = q.sim ? null : this.hazardAt(q, nx, ny);
+        if (block) return block;
         for (const pl of this.players) {
           if (pl === q.shooter && !q.leftShooter) continue;
           if (this.hitsPlayer(pl, nx, ny)) return { type: "player", x: nx, y: ny, pl };
@@ -562,10 +615,11 @@
     // Cached until the aim, weapon, players or terrain change.
     predictPath(p) {
       const w = WEAPONS[p.weapon];
-      const spots = this.players.map((pl) => `${pl.x},${Math.round(pl.y)},${pl.scale}`).join("|");
+      const spots = this.players.map((pl) => `${Math.round(pl.x)},${Math.round(pl.y)},${pl.scale}`).join("|");
       const key = `${p.i}|${w.id}|${Math.round(p.angle)}|${Math.round(p.power)}|${this.terrainVersion}|${this.g}|${spots}`;
       if (this.prediction && this.prediction.key === key) return this.prediction;
       const q = this.makeProj(p, w, 0, false);
+      q.sim = true;
       const pts = [[q.x, q.y]];
       for (let step = 0; step < 15 / STEP; step++) {
         const hit = this.flyStep(q, STEP);
@@ -629,6 +683,7 @@
         this.specials = this.specials.filter((s) => !s.done);
         if (!this.projs.length && !this.specials.length) this.beginResolve(1.1);
       }
+      this.updateLava(dt);
       this.updatePlayers(dt);
       this.updateEffects(dt);
       this.updateCamera(dt);
@@ -660,7 +715,7 @@
 
     updateProj(p, dt) {
       p.age += dt;
-      if (p.rolling) return this.updateRoller(p, dt);
+      if (p.rolling) return p.kind === "snowball" ? this.updateSnowball(p, dt) : this.updateRoller(p, dt);
       if (p.digging) return this.updateDigger(p, dt);
 
       if (p.kind === "grenade") {
@@ -698,11 +753,13 @@
 
     onHit(p, hit) {
       if (hit.type === "out") return this.removeProj(p, "miss");
+      if (hit.type === "ghost" || hit.type === "train") return this.hitHazard(p, hit);
       if (hit.type === "terrain" && p.bounces > 0) {
         p.bounces -= 1;
         return this.bounce(p, hit, 0.62);
       }
       if (p.kind === "airdrop") return this.callAirStrike(p, hit.x, hit.y);
+      if (this.land(p, hit)) return;
       if (hit.type === "water") return this.removeProj(p, "splash", hit.x, hit.y);
       if (hit.type === "player") return this.detonate(p, hit.x, hit.y, hit.pl);
 
@@ -718,7 +775,7 @@
       }
       if (p.kind === "roller") {
         p.rolling = true;
-        p.rollDir = Math.sign(p.vx) || (p.shooter && p.shooter.i === 0 ? 1 : -1);
+        p.rollDir = Math.sign(p.vx) || (p.shooter ? this.facing(p.shooter) : 1);
         p.rollT = 0;
         p.vy = 0;
         p.spin = 0;
@@ -731,6 +788,14 @@
         p.dx = p.vx / s;
         p.dy = p.vy / s;
         p.digDist = 0;
+        return;
+      }
+      if (this.theme.sink) {
+        // Jello: sinks in first, so the crater is deep.
+        const s = Math.hypot(p.vx, p.vy) || 1;
+        Object.assign(p, { digging: true, sink: this.theme.sink, dx: p.vx / s, dy: p.vy / s, digDist: 0, x: hit.x, y: hit.y });
+        this.wobbleGround();
+        this.sound.splat();
         return;
       }
       this.detonate(p, hit.x, hit.y, null);
@@ -780,7 +845,7 @@
       }
       p.x = nx;
       if (p.x < -20 || p.x > W + 20 || p.y > H + 20) return this.removeProj(p, "miss");
-      if (t.waterY && p.y >= t.waterY) return this.removeProj(p, "splash", p.x, t.waterY);
+      if (t.wetY && p.y >= t.wetY) return this.removeProj(p, "splash", p.x, t.wetY);
       for (const pl of this.players) {
         if (pl === p.shooter && p.rollT < 0.4) continue;
         if (this.hitsPlayer(pl, p.x, p.y - 5)) return this.detonate(p, p.x, p.y - 5, pl);
@@ -788,10 +853,11 @@
       if (p.main && Math.random() < 0.3) p.path.push([p.x, p.y - 5]);
     }
 
-    // Drills through the ground in a straight line, then explodes.
+    // Drills through the ground in a straight line, then explodes. Also used for shots that
+    // sink into jello (p.sink = how deep), which don't leave a tunnel.
     updateDigger(p, dt) {
       const t = this.terrain;
-      const dist = 200 * dt;
+      const dist = (p.sink ? 120 : 200) * dt;
       const n = Math.ceil(dist / 2);
       for (let i = 0; i < n; i++) {
         p.x += (p.dx * dist) / n;
@@ -800,19 +866,19 @@
         for (const pl of this.players) {
           if (this.hitsPlayer(pl, p.x, p.y)) return this.detonate(p, p.x, p.y, pl);
         }
-        if (p.x < 0 || p.x > W || p.y >= H - CELL * 2 || p.digDist >= 80) {
+        if (p.x < 0 || p.x > W || p.y >= H - CELL * 2 || p.digDist >= (p.sink || 80)) {
           return this.detonate(p, p.x, p.y, null);
         }
       }
+      if (p.sink) return;
       const removed = t.carve(p.x, p.y, 7);
       if (removed.length) {
-        this.markDirty(p.x, p.y, 7);
-        this.terrainVersion += 1;
+        this.changed(p.x, p.y, 7);
         this.sound.dig();
         const b = removed[0];
         this.particles.push({
           kind: "debris", x: b.x, y: b.y, vx: rand(-60, 60), vy: rand(-140, -60),
-          size: 3, color: BASE[b.t], t: 0, life: rand(0.5, 0.9),
+          size: 3, color: t.colorOf(b), t: 0, life: rand(0.5, 0.9),
         });
       }
       if (p.main && Math.random() < 0.5) p.path.push([p.x, p.y]);
@@ -850,7 +916,12 @@
 
     removeProj(p, why, x = p.x, y = p.y) {
       this.finishProj(p, x, y);
-      if (why === "splash") {
+      if (why === "splash" && this.terrain.lavaY) {
+        this.sound.sizzle();
+        this.puff(x, y - 6, 8, "#4b4453", 6);
+        this.sparkle(x, y - 4, 12, ["#fde047", "#fb923c", "#ef4444"]);
+        if (p.main) this.texts.push({ x, y: y - 20, text: "Sizzle!", color: "#fdba74", t: 0 });
+      } else if (why === "splash") {
         this.sound.splash();
         for (let n = 0; n < 20; n++) {
           this.particles.push({
@@ -891,8 +962,7 @@
       // Big booms cheat: twice the reach and crater, same damage.
       const b = this.cheats.booms ? { ...blast, crater: blast.crater * 2, radius: blast.radius * 2 } : blast;
       const removed = this.terrain.carve(x, y, b.crater);
-      this.markDirty(x, y, b.crater);
-      this.terrainVersion += 1;
+      this.changed(x, y, b.crater);
 
       // Flying block debris.
       const count = Math.min(removed.length, 30 + b.size * 25);
@@ -903,13 +973,14 @@
         this.particles.push({
           kind: "debris", x: blk.x, y: blk.y,
           vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - rand(60, 160),
-          size: Math.random() < 0.5 ? 4 : 3, color: BASE[blk.t], t: 0, life: rand(0.9, 1.6),
+          size: Math.random() < 0.5 ? 4 : 3, color: this.terrain.colorOf(blk), t: 0, life: rand(0.9, 1.6),
         });
       }
       for (let n = 0; n < 6 + b.size * 4; n++) {
         this.particles.push({
           kind: "smoke", x: x + rand(-b.crater, b.crater) * 0.5, y: y + rand(-b.crater, b.crater) * 0.5,
           vx: rand(-20, 20), vy: rand(-50, -15), size: rand(6, 12), t: 0, life: rand(0.8, 1.5),
+          color: b.look === "fart" ? "#84cc16" : b.look === "snow" ? "#ffffff" : undefined,
         });
       }
       const sparks = b.colorful ? 60 : 10 + b.size * 6;
@@ -921,15 +992,24 @@
           color: b.colorful ? RAINBOW[n % RAINBOW.length] : null, t: 0, life: b.colorful ? rand(0.5, 0.9) : rand(0.2, 0.45),
         });
       }
-      this.flashes.push({ x, y, r: b.radius, t: 0, dur: 0.4 });
+      if (b.look !== "snow") this.flashes.push({ x, y, r: b.radius, t: 0, dur: 0.4, green: b.look === "fart" });
       this.shake = Math.max(this.shake, 3 + b.size * 3);
-      this.sound.explode(b.size);
+      if (b.look !== "fart") this.sound.explode(b.size);
+      if (b.look === "piano") {
+        this.sound.pianoCrash();
+        for (let n = 0; n < 22; n++) {
+          this.particles.push({
+            kind: "debris", x: x + rand(-20, 20), y: y - rand(0, 24), vx: rand(-190, 190), vy: rand(-330, -120),
+            size: rand(4, 7), color: n % 3 ? [250, 246, 234] : [30, 26, 38], t: 0, life: rand(1, 1.7),
+          });
+        }
+      }
 
       // Damage: full at the center (or on a direct hit), less the farther away.
       for (const pl of this.players) {
         const d = pl === direct ? 0 : this.distToPlayer(pl, x, y);
         if (d < b.radius) {
-          const dmg = Math.round(b.damage * (1 - d / b.radius));
+          const dmg = Math.round(b.damage * this.throwPower * (1 - d / b.radius));
           if (dmg > 0) this.damage(pl, dmg, pl === direct ? "Direct hit!" : "");
         }
       }
@@ -993,6 +1073,7 @@
       }
 
       // Disco ball: lowers on a string, fires lasers, then rises away.
+      if (this.updateTrick(s, dt)) return;
       s.spin += dt * 3;
       const partyY = H * 0.3;
       if (s.phase === "down") {
@@ -1036,7 +1117,7 @@
         x += dx * 3;
         y += dy * 3;
         if (x < -20 || x > W + 20 || y > H) break;
-        if (t.waterY && y >= t.waterY) break;
+        if (t.wetAt(x, y)) break;
         hitPl = this.players.find((pl) => pl !== s.shooter && this.hitsPlayer(pl, x, y));
         if (hitPl || t.solidAt(x, y)) break;
       }
@@ -1044,13 +1125,10 @@
       this.beams.push({ x1: s.x, y1: s.y, x2: x, y2: y, color, t: 0 });
       this.sound.laser();
       if (hitPl) {
-        this.damage(hitPl, s.w.blast.damage, "");
+        this.damage(hitPl, Math.max(1, Math.round(s.w.blast.damage * this.throwPower)), "");
       } else if (t.solidAt(x, y)) {
         const r = s.w.blast.crater * (this.cheats.booms ? 2 : 1);
-        if (t.carve(x, y, r).length) {
-          this.markDirty(x, y, r);
-          this.terrainVersion += 1;
-        }
+        if (t.carve(x, y, r).length) this.changed(x, y, r);
       }
       for (let n = 0; n < 6; n++) {
         this.particles.push({
@@ -1070,8 +1148,8 @@
     wipeWorld(keeper, x, y) {
       const keepCx = keeper ? Math.floor(keeper.x / CELL) : -100;
       const removed = this.terrain.wipe(keepCx, 3, FLOOR_ROWS);
+      this.changed(x, y, 0);
       this.dirty = "all";
-      this.terrainVersion += 1;
       const n = Math.min(450, removed.length);
       for (let i = 0; i < n; i++) {
         const b = removed[Math.floor(Math.random() * removed.length)];
@@ -1079,7 +1157,7 @@
         const sp = rand(250, 750);
         this.particles.push({
           kind: "debris", x: b.x, y: b.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rand(100, 320),
-          size: Math.random() < 0.5 ? 5 : 4, color: BASE[b.t], t: 0, life: rand(1.2, 2.4),
+          size: Math.random() < 0.5 ? 5 : 4, color: this.terrain.colorOf(b), t: 0, life: rand(1.2, 2.4),
         });
       }
       this.shake = 26;
@@ -1210,7 +1288,7 @@
 
     beginResolve(wait) {
       const foe = this.players[1 - this.cur];
-      if (!this.turnSuper && foe.life > 0 && this.hitThisTurn && !this.hitThisTurn.has(foe) && Math.random() < 0.65) {
+      if (!this.turnSuper && !this.noTaunt && foe.life > 0 && this.hitThisTurn && !this.hitThisTurn.has(foe) && Math.random() < 0.65) {
         this.say(foe, "taunt", 0.15);
       }
       this.state = "resolving";
@@ -1220,9 +1298,14 @@
 
     endTurn() {
       const p = this.players[this.cur];
-      p.turns += 1;
+      if (!this.lavaMoved) {
+        p.turns += 1;
+        this.unshrink(p);
+      }
       const alive = this.players.filter((pl) => pl.life > 0);
       if (alive.length < 2) return this.finish(alive[0] || null);
+      if (this.raiseLava()) return; // comes back here when it's done
+      this.lavaMoved = false;
       this.cur = 1 - this.cur;
       this.startTurn();
     }
@@ -1232,6 +1315,8 @@
       this.winner = winner;
       this.overT = 0;
       this.overShown = false;
+      const ash = winner && this.players.find((pl) => pl.ash);
+      if (ash && !this.ending) this.ending = { title: `${winner.name} wins!`, detail: `${ash.name} touched the lava and is now a small pile of ash.` };
       this.result = { winner, players: this.players, ...(this.ending || {}) };
       if (winner) {
         winner.winT = 0.001;
@@ -1251,13 +1336,15 @@
     }
 
     // Into the water: it hurts a little, once, and then the player floats in a rubber ring.
-    // They stay there (nobody can walk out) and throw as usual.
+    // They stay there (nobody can walk out) and throw as usual. Lava is less forgiving.
     splashDown(pl) {
+      if (this.terrain.lavaY) return this.burnUp(pl);
       const wy = this.terrain.waterY;
       pl.falling = false;
+      pl.vx = 0;
       pl.vy = 0;
       pl.floating = true;
-      pl.y = wy + FLOAT_DEPTH * pl.scale;
+      pl.y = this.floatY(pl);
       this.sound.splash();
       for (let n = 0; n < 30; n++) {
         this.particles.push({
@@ -1281,42 +1368,92 @@
           pl.blown.spin += dt * 6;
           continue;
         }
+        if (pl.ash) {
+          pl.ash += dt;
+          continue;
+        }
         if (pl.squash || pl.floating) continue;
 
         if (!pl.falling) {
-          if (!this.supported(pl)) {
+          if (this.terrain.lavaY && pl.y > this.terrain.lavaY) {
+            this.burnUp(pl); // it came up to their feet
+          } else if (!this.supported(pl)) {
             pl.falling = true;
+            pl.vx = 0;
             pl.vy = 0;
             if (!this.turnSuper && pl.life > 0 && Math.random() < 0.6) this.say(pl, "fall");
             pl.fallStartY = pl.y;
           }
           continue;
         }
-        pl.vy += this.g * 1.4 * dt;
-        const wy = this.terrain.waterY; // 0 = no water on this level
-        let dy = pl.vy * dt;
-        while (dy > 0) {
-          if (this.supported(pl) || (wy && pl.y >= wy + FLOAT_DEPTH * pl.scale)) break;
-          const s = Math.min(1, dy);
-          pl.y += s;
-          dy -= s;
-        }
-        if (wy && (pl.y >= wy + FLOAT_DEPTH * pl.scale || (pl.y > wy + 1 && this.supported(pl)))) {
-          this.splashDown(pl);
-          continue;
-        }
-        if (this.supported(pl)) {
-          pl.falling = false;
-          pl.y = Math.floor(pl.y / CELL) * CELL;
-          this.makeRoom(pl);
-          const dist = pl.y - pl.fallStartY;
-          if (dist > 8) {
-            this.sound.thud();
-            this.dust(pl.x, pl.y, 12);
-          }
-          if (dist > 30 && pl.life > 0) this.damage(pl, Math.min(25, Math.round((dist - 30) / 5)), "Ouch!");
-        }
+        this.movePlayer(pl, dt);
       }
+    }
+
+    // Would the ground be in the way of a player standing at x, y?
+    blockedAt(pl, x, y) {
+      const w = 9 * pl.scale;
+      const h = bodyH(pl);
+      return [7, h * 0.5, h - 4].some((up) => this.terrain.solidAt(x - w, y - up) || this.terrain.solidAt(x + w, y - up));
+    }
+
+    // A player in the air: falling, or tossed by a whoopee cushion or tornado.
+    movePlayer(pl, dt) {
+      const t = this.terrain;
+      pl.vy += this.g * 1.4 * dt;
+      for (let dx = Math.abs(pl.vx * dt); dx > 0; dx -= 1) {
+        const nx = pl.x + Math.sign(pl.vx) * Math.min(1, dx);
+        if (nx < 16 || nx > W - 16 || this.blockedAt(pl, nx, pl.y)) {
+          pl.vx *= -0.3;
+          break;
+        }
+        pl.x = nx;
+      }
+      if (pl.vy < 0) {
+        for (let dy = -pl.vy * dt; dy > 0; dy -= 1) {
+          const head = pl.y - bodyH(pl) - 1;
+          if (t.solidAt(pl.x - 6 * pl.scale, head) || t.solidAt(pl.x + 6 * pl.scale, head)) {
+            pl.vy = 0; // bonk
+            break;
+          }
+          pl.y -= Math.min(1, dy);
+        }
+        pl.fallStartY = Math.min(pl.fallStartY, pl.y);
+        return;
+      }
+      const wy = t.wetY; // 0 = no water or lava on this level
+      const deep = t.waterY ? FLOAT_DEPTH * pl.scale : 0;
+      let dy = pl.vy * dt;
+      while (dy > 0) {
+        if (this.supported(pl) || (wy && pl.y >= wy + deep)) break;
+        const s = Math.min(1, dy);
+        pl.y += s;
+        dy -= s;
+      }
+      if (wy && (pl.y >= wy + deep || (pl.y > wy + 1 && this.supported(pl)))) {
+        this.splashDown(pl);
+        return;
+      }
+      if (!this.supported(pl)) return;
+      pl.falling = false;
+      pl.vx = 0;
+      pl.y = Math.floor(pl.y / CELL) * CELL;
+      for (let n = 0; n < 4 && t.solidAt(pl.x, pl.y - 1); n++) pl.y -= CELL; // landed against a slope
+      this.makeRoom(pl);
+      const dist = pl.y - pl.fallStartY;
+      if (dist > 8) {
+        this.sound.thud();
+        this.dust(pl.x, pl.y, 12);
+        this.wobbleGround(0.7);
+      }
+      if (this.theme.extraBounce && dist > 40) {
+        pl.falling = true; // boing
+        pl.fallStartY = pl.y;
+        pl.vy = -Math.sqrt(2 * 1.4 * this.g * dist * 0.35);
+        this.sound.boing();
+        return;
+      }
+      if (dist > 30 && pl.life > 0 && !this.theme.softFall) this.damage(pl, Math.min(25, Math.round((dist - 30) / 5)), "Ouch!");
     }
 
     dust(x, y, n) {
@@ -1340,8 +1477,9 @@
       const t = this.terrain;
       for (const p of this.particles) {
         p.t += dt;
-        if (p.kind === "debris" || p.kind === "splash") {
+        if (p.kind === "debris" || p.kind === "splash" || p.kind === "junk") {
           p.vy += this.g * dt;
+          if (p.vr) p.rot += p.vr * dt;
           p.x += p.vx * dt;
           p.y += p.vy * dt;
           if (p.kind === "debris" && p.vy > 0 && t.solidAt(p.x, p.y)) {
@@ -1376,6 +1514,7 @@
       for (const tx of this.texts) tx.t += dt;
       this.texts = this.texts.filter((tx) => tx.t < (tx.life || 1.4));
       this.shake = Math.max(0, this.shake - dt * 30);
+      this.wobble = Math.max(0, (this.wobble || 0) - dt * 0.9);
       this.whiteout = Math.max(0, (this.whiteout || 0) - dt);
     }
 
@@ -1393,8 +1532,12 @@
           top = Math.min(top, y - 20);
         }
         for (const s of this.specials) {
+          if (s.type === "tornado") top = Math.min(top, s.y - 140);
           if (s.type === "plane" || (s.type === "disco" && s.phase !== "up")) top = Math.min(top, s.y - 30);
         }
+      }
+      for (const pl of this.players) {
+        if (pl.falling && pl.vy < 0) top = Math.min(top, pl.y - (pl.vy * pl.vy) / (2.8 * this.g) - bodyH(pl) - 20);
       }
       let target = 1;
       if (top < TOP_MARGIN) target = clamp((H - TOP_MARGIN) / (H - top), MIN_ZOOM, 1);
@@ -1405,52 +1548,23 @@
     // ---------- Drawing ----------
 
     renderBackground() {
-      const th = this.theme;
-      this.sky = this.ctx.createLinearGradient(0, 0, 0, H);
-      this.sky.addColorStop(0, th.sky[0]);
-      this.sky.addColorStop(1, th.sky[1]);
-
-      this.stars = th.stars
-        ? Array.from({ length: 90 }, () => ({
-            x: Math.floor(rand(0, W)), y: Math.floor(rand(0, H * 0.6)), s: Math.random() < 0.2 ? 3 : 2,
-            tw: rand(1, 3), ph: rand(0, 6.3),
+      this.sky = L.makeSky(this.terrain.id);
+      this.far = L.makeFar(this.terrain.id);
+      // A few stars twinkle on night levels.
+      this.stars = ["moon", "caves", "haunted"].includes(this.terrain.id)
+        ? Array.from({ length: 24 }, () => ({
+            x: Math.floor(rand(0, W / 2)) * 2, y: Math.floor(rand(0, H * 0.2)) * 2, tw: rand(1, 3), ph: rand(0, 6.3),
           }))
         : null;
-
-      // Two layers of distant blocky hills, three screens wide (x from -W to 2W).
-      const c = this.bgCanvas.getContext("2d");
-      c.clearRect(0, 0, W * 3, H);
-      const block = 8;
-      const sy = H / 540;
-      for (let layer = 0; layer < 2; layer++) {
-        const p1 = rand(0, 6.3);
-        const p2 = rand(0, 6.3);
-        const base = (this.terrain.id === "mountain" ? 250 + layer * 50 : 270 + layer * 45) * sy;
-        const amp = (this.terrain.id === "mountain" ? 70 : 34) * sy;
-        for (let x = 0; x < W * 3; x += block) {
-          let h = base - amp * Math.abs(Math.sin(x * 0.006 + p1)) - 14 * Math.sin(x * 0.021 + p2);
-          h = Math.round(h / block) * block;
-          c.fillStyle = th.far[layer];
-          c.fillRect(x, h, block, H - h);
-          c.fillStyle = "rgba(255,255,255,0.18)";
-          c.fillRect(x, h, block, 2);
-        }
-      }
     }
 
     makeClouds() {
       this.clouds = [];
-      if (this.theme.stars) return; // no clouds in space
-      for (let n = 0; n < 7; n++) {
-        const cols = 4 + Math.floor(Math.random() * 5);
-        const blocks = [];
-        for (let x = 0; x < cols; x++) {
-          const tall = x === 0 || x === cols - 1 ? 1 : 1 + Math.floor(Math.random() * 2);
-          for (let y = 0; y < tall; y++) blocks.push([x, -y]);
-          blocks.push([x, 1]);
-        }
+      for (let n = 0; n < 6; n++) {
+        const canvas = L.makeCloud(this.terrain.id);
+        if (!canvas) return; // none in space or indoors
         this.clouds.push({
-          x: rand(-100, W), y: rand(110, 230), speed: rand(4, 12), w: cols * 12, blocks, alpha: rand(0.65, 0.9),
+          canvas, w: canvas.width * 2, x: ((n + rand(0, 0.8)) / 6) * (W + 200) - 100, y: rand(20, 170), speed: rand(4, 12),
         });
       }
     }
@@ -1465,15 +1579,7 @@
       if (this.dirty) {
         this.terrain.render(this.terrainCanvas.getContext("2d"), this.dirty === "all" ? null : this.dirty);
         this.dirty = null;
-        // Outermost block columns, darkened, used to fill past the map edges.
-        const e = this.edgeCanvas.getContext("2d");
-        e.globalCompositeOperation = "source-over";
-        e.clearRect(0, 0, CELL * 2, H);
-        e.drawImage(this.terrainCanvas, 0, 0, CELL, H, 0, 0, CELL, H);
-        e.drawImage(this.terrainCanvas, W - CELL, 0, CELL, H, CELL, 0, CELL, H);
-        e.globalCompositeOperation = "source-atop";
-        e.fillStyle = "rgba(10,14,30,0.35)";
-        e.fillRect(0, 0, CELL * 2, H);
+        this.edgeStale = true;
       }
       const z = this.cam.z;
       const shaking = this.shake > 0 && this.shakeOn;
@@ -1484,37 +1590,33 @@
       // Sky, sun and clouds stay put on screen.
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.imageSmoothingEnabled = false;
-      c.fillStyle = this.sky;
-      c.fillRect(0, 0, W, H);
+      c.drawImage(this.sky, 0, 0, W, H);
       if (this.stars) {
         for (const st of this.stars) {
           c.fillStyle = `rgba(255,255,255,${0.5 + 0.5 * Math.sin(this.time * st.tw + st.ph)})`;
-          c.fillRect(st.x, st.y, st.s, st.s);
+          c.fillRect(st.x, st.y, 2, 2);
         }
       }
-      this.drawSun(c);
       this.drawClouds(c);
 
       // Everything else is in the world and zooms with the camera.
       c.setTransform(z, 0, 0, z, ox, oy);
-      c.imageSmoothingEnabled = z < 0.999;
-      c.drawImage(this.bgCanvas, -W, 0);
-      c.imageSmoothingEnabled = false;
-      if (z < 0.999) {
-        // Past the map edges, stretch the outermost blocks and shade them, so a
-        // zoomed-out view shows ground (out of play) instead of empty sky.
-        c.drawImage(this.edgeCanvas, 0, 0, CELL, H, -W, 0, W, H);
-        c.drawImage(this.edgeCanvas, CELL, 0, CELL, H, W, 0, W, H);
-      }
+      c.drawImage(this.far, 0, 0, W, H);
+      const wide = z < 0.999 || sx || sy;
+      if (wide) for (const x of [-W, W]) c.drawImage(this.far, x, 0, W, H);
+      if (this.terrain.lavaY) this.drawLava(c); // the ground covers it, except in holes
+      if (wide) this.drawEdges(c);
       for (const s of this.specials) if (s.type === "nuke") this.drawLaunch(c, s);
-      c.drawImage(this.terrainCanvas, 0, 0);
+      this.drawGround(c, this.terrainCanvas);
+      this.drawTrain(c);
       this.players.forEach((pl) => this.drawPlayer(c, pl));
+      this.drawGhost(c);
       for (const p of this.projs) this.drawProj(c, p);
       for (const s of this.specials) this.drawSpecial(c, s);
       this.drawParticles(c, false);
       this.drawFlashes(c);
       if (this.terrain.waterY) this.drawWater(c);
-      this.players.forEach((pl) => pl.floating && this.drawRing(c, pl));
+      this.players.forEach((pl) => pl.floating && this.terrain.waterY && this.drawRing(c, pl));
       this.drawParticles(c, true);
 
       c.setTransform(1, 0, 0, 1, 0, 0);
@@ -1531,6 +1633,27 @@
         if (oy + p.y * z < 0) this.drawOffscreenMarker(c, ox + p.x * z);
       }
       this.renderOverlay(z, ox, oy);
+    }
+
+    // Past the map edges, a zoomed-out view shows the ground mirrored and shaded (out of play).
+    drawEdges(c) {
+      if (this.edgeStale) {
+        this.edgeStale = false;
+        const e = this.edgeCanvas.getContext("2d");
+        e.globalCompositeOperation = "source-over";
+        e.clearRect(0, 0, LW, LH);
+        e.drawImage(this.terrainCanvas, 0, 0);
+        e.globalCompositeOperation = "source-atop";
+        e.fillStyle = "rgba(18,14,40,0.5)";
+        e.fillRect(0, 0, LW, LH);
+      }
+      for (const x of [0, W * 2]) {
+        c.save();
+        c.translate(x, 0);
+        c.scale(-1, 1);
+        c.drawImage(this.edgeCanvas, 0, 0, W, H);
+        c.restore();
+      }
     }
 
     // Smooth (non-pixel) layer at full screen resolution: name tags, aim line,
@@ -1588,45 +1711,9 @@
       c.restore();
     }
 
-    drawSun(c) {
-      const sx = (this.theme.sun[0] * W) / 960;
-      const sy = (this.theme.sun[1] * H) / 540 + 40;
-      if (this.theme.earth) {
-        // The Earth, seen from the moon: a blocky blue and green ball.
-        const B = 8;
-        for (let by = -5; by < 5; by++) {
-          for (let bx = -5; bx < 5; bx++) {
-            if ((bx + 0.5) ** 2 + (by + 0.5) ** 2 > 25) continue;
-            const land = Math.sin(bx * 1.3 + by * 0.7) + Math.cos(by * 1.1 - bx * 0.4) > 0.9;
-            c.fillStyle = land ? "#4ade80" : by + bx < -4 ? "#7dd3fc" : "#2563eb";
-            c.fillRect(sx + bx * B, sy + by * B, B, B);
-          }
-        }
-        c.fillStyle = "rgba(255,255,255,0.85)";
-        c.fillRect(sx - 16, sy - 32, 24, 8);
-        c.fillRect(sx + 8, sy + 16, 16, 8);
-        return;
-      }
-      const glow = c.createRadialGradient(sx, sy, 10, sx, sy, 120);
-      glow.addColorStop(0, "rgba(255,248,200,0.75)");
-      glow.addColorStop(1, "rgba(255,248,200,0)");
-      c.fillStyle = glow;
-      c.fillRect(sx - 120, sy - 120, 240, 240);
-      c.fillStyle = "#fff6c2";
-      c.fillRect(sx - 20, sy - 20, 40, 40);
-      c.fillStyle = "#fffbe6";
-      c.fillRect(sx - 20, sy - 20, 40, 6);
-    }
-
     drawClouds(c) {
-      const s = 12;
-      for (const cl of this.clouds) {
-        c.globalAlpha = cl.alpha;
-        for (const [bx, by] of cl.blocks) {
-          c.fillStyle = by === 1 ? "#e3edf7" : "#ffffff";
-          c.fillRect(Math.round(cl.x + bx * s), Math.round(cl.y + by * s), s, s);
-        }
-      }
+      c.globalAlpha = 0.92;
+      for (const cl of this.clouds) c.drawImage(cl.canvas, Math.round(cl.x), Math.round(cl.y), cl.w, cl.canvas.height * 2);
       c.globalAlpha = 1;
     }
 
@@ -1659,6 +1746,8 @@
 
     // Blocky character, drawn at 2x so each "pixel" is 2x2.
     drawPlayer(c, pl) {
+      if (pl.ash) return this.drawAsh(c, pl);
+      if (pl.floating && this.terrain.lavaY) this.drawRock(c, pl);
       const face = this.screenAngle(pl) <= 90 ? 1 : -1;
       const flash = pl.hurtT > 0 && Math.floor(pl.hurtT * 20) % 2 === 0;
       const k = pl.scale;
@@ -1715,6 +1804,7 @@
 
     drawNameTag(c, pl) {
       if (pl.blown || pl.squash) return;
+      if (pl.ash) return;
       const x = pl.x;
       c.font = "700 13px 'Segoe UI', system-ui, -apple-system, sans-serif";
       const tw = c.measureText(pl.name).width;
@@ -1792,6 +1882,7 @@
     }
 
     drawProj(c, p) {
+      if (this.drawTrickShot(c, p)) return;
       if (!p.rolling && !p.digging) {
         p.trail.forEach(([x, y], i) => {
           c.globalAlpha = (i / p.trail.length) * 0.5;
@@ -1809,6 +1900,7 @@
     }
 
     drawSpecial(c, s) {
+      if (this.drawTrick(c, s)) return;
       if (s.type === "duck") {
         const bob = s.phase === "out" ? -Math.abs(Math.sin(s.t * 10)) * 10 : 0;
         drawDuck(c, s.x, s.y + bob, 14, -s.dir, false);
@@ -1990,6 +2082,13 @@
           c.fillRect(x, y, s, s);
           c.fillStyle = "rgba(0,0,0,0.25)";
           c.fillRect(x, y + s - 1, s, 1);
+        } else if (p.kind === "junk") {
+          c.globalAlpha = k > 0.8 ? (1 - k) / 0.2 : 1;
+          c.save();
+          c.translate(x, y);
+          c.rotate(p.rot);
+          c.drawImage(p.canvas, -p.canvas.width, -p.canvas.height, p.canvas.width * 2, p.canvas.height * 2);
+          c.restore();
         } else if (p.kind === "smoke") {
           c.globalAlpha = 0.45 * (1 - k);
           c.fillStyle = p.color || "#5b5b66";
@@ -2018,8 +2117,8 @@
         const r = f.r * (0.45 + 0.75 * Math.sqrt(k));
         const g = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
         g.addColorStop(0, `rgba(255,250,220,${0.95 * (1 - k)})`);
-        g.addColorStop(0.45, `rgba(255,170,60,${0.75 * (1 - k)})`);
-        g.addColorStop(1, "rgba(255,90,30,0)");
+        g.addColorStop(0.45, `rgba(${f.green ? "150,210,40" : "255,170,60"},${0.75 * (1 - k)})`);
+        g.addColorStop(1, f.green ? "rgba(90,160,20,0)" : "rgba(255,90,30,0)");
         c.fillStyle = g;
         c.fillRect(f.x - r, f.y - r, r * 2, r * 2);
       }

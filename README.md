@@ -37,12 +37,22 @@ and can be changed in the middle of a game.
 
 ### Levels
 Pick a level on the start screen (or Random): Rolling Hills, Big Mountain, Canyon, Islands,
-Underground Caves (dig your way out!), Castle Siege, The Great Wall, Candy Land and
-Cheese Moon (low gravity).
+Underground Caves (dig your way out!), Castle Siege, The Great Wall, Candy Land,
+Cheese Moon (low gravity) and five with their own surprises:
+
+| Level | What's different |
+| --- | --- |
+| Volcano | Lava rises after every round. Touch it and you're a pile of ash |
+| Bouncy Castle | Shots and players bounce. Falling doesn't hurt |
+| Haunted House | A ghost floats in the middle and swallows shots |
+| Toy Room | Dominoes, a bed, toy blocks, and a toy train that blocks low shots |
+| Jello World | Shots sink in before they go off. Falling doesn't hurt |
 
 Characters talk back in speech bubbles when they get hit, dodge a shot, fall or win.
 
 ### Weapons
+The weapon menu has four tabs of six. PgUp / PgDn or a controller's bumpers change tab.
+
 | Weapon | Ammo | What it does |
 | --- | --- | --- |
 | Rock | ∞ | Simple and reliable, up to 20 damage |
@@ -59,6 +69,14 @@ Characters talk back in speech bubbles when they get hit, dodge a shot, fall or 
 | Firework | 1 | Curves toward the other player after its peak (30) |
 | Air Drop | 2 | Throw a flare; a plane drops 3 bombs there (18 each) |
 | Disco Ball | 1 | Drops from the sky and fires lasers; no aiming (4 per laser) |
+| Piano Drop | 2 | Throw a music note; a piano falls where it lands (35) |
+| Snowball | 4 | Rolls and grows; the farther it goes, the harder it hits (10 to 35) |
+| Cow | 3 | Wanders around, then lets out a giant fart (30) |
+| Whoopee Cushion | 3 | Launches whoever is near into the air (5 plus the fall) |
+| Tornado | 2 | Tears along the ground and tosses players (15 plus the fall) |
+| Shrink Ray | 2 | Straight beam; half size and half damage for two turns |
+| Block Bomb | 4 | Builds a hill where it lands |
+| Swap | 2 | The players trade places; no aiming |
 
 **Super weapons** (one of each per game) end the round on the spot:
 

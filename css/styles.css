@@ -778,6 +778,61 @@ button:focus-visible {
   gap: 8px;
 }
 
+/* Two rows of three (three rows of two when narrow). */
+#wm-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+@media (max-width: 560px) {
+  #wm-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .wm-tab {
+    flex-direction: column;
+    font-size: 11px;
+  }
+}
+
+.wm-item[hidden] {
+  display: none;
+}
+
+.wm-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.wm-tab {
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 4px 8px;
+  font: 700 13px/1.15 var(--mono);
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.wm-tab img {
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+}
+
+.wm-tab[aria-selected="true"] {
+  color: #111827;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
 .wm-item {
   display: grid;
   grid-template-columns: 36px 1fr auto;

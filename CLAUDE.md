@@ -34,10 +34,14 @@ rocks, bombs, fireworks and more at each other across destructible blocky terrai
 - `index.html` - page markup: canvas, HUD, start, character select and end screens, weapon menu and help dialogs
 - `css/styles.css` - all styling (sizes use `cqw` so the UI scales with the game)
 - `js/audio.js` - retro sound effects synthesized with the Web Audio API (no audio files)
-- `js/terrain.js` - map size (`W`, `H`, `CELL`), `THEMES` (the levels: name, description, colors, gravity),
-  block grid, level generators (designed on a 160x90 grid and scaled), cratering, drawing, level menu pictures
-- `js/weapons.js` - `WEAPONS` list (ammo, kind, blast: crater / radius / damage / size, description),
-  projectile sprites, menu icons
+- `js/scenery.js` - the "storybook pixels" look: block types (`T`), `LOOKS` (colors, sky, far hills, props and buried
+  junk per level) and `Painter`, which draws the ground at half size (576x324, shown at 2x)
+- `js/terrain.js` - map size (`W`, `H`, `CELL`), `THEMES` (the levels: name, description, gravity and rules),
+  block grid, level generators (designed on a 160x90 grid and scaled), cratering, level menu pictures
+- `js/tricks.js` - more `Game` methods: the newer weapons (whoopee, shrink, mound, snowball, cow, tornado, swap) and
+  the level hazards (lava, ghost, train, jello wobble)
+- `js/weapons.js` - `WEAPONS` list in menu order, six per tab (ammo, kind, blast: crater / radius / damage / size,
+  description), `WEAPON_TABS`, projectile sprites, menu icons
 - `js/characters.js` - playable characters (pixel drawings tinted with the team color), their speech-bubble
   lines (`say`, with `DEFAULT_LINES` as fallback), previews
 - `js/game.js` - game rules, physics, weapon behaviors, specials (air-drop plane, disco ball), damage,
@@ -52,7 +56,7 @@ rocks, bombs, fireworks and more at each other across destructible blocky terrai
 
 Scripts are classic (non-module) scripts sharing a `window.Lobbers` namespace, so
 the game still works when `index.html` is opened directly from disk. Load order:
-audio, terrain, weapons, characters, game, main.
+audio, scenery, terrain, weapons, characters, game, tricks, input, share, main.
 
 ## Game design decisions (agreed with owner)
 - v2 design doc (three updates: health and cheats, weapons and levels, computer opponent):
@@ -73,7 +77,13 @@ audio, terrain, weapons, characters, game, main.
 - Weapons (ammo, max damage): Rock ∞ 20, Bouncer ×10 25, Bomb ×5 35, Triple Shot ×6 3×12, Cluster Bomb ×4 12+4×10,
   Sky Rain ×4 5×9, Roller ×5 28, Digger ×5 28, Timer Grenade ×5 30, Arrow ×6 22 (straight line),
   Big Boulder ×3 18 (huge crater), Firework ×1 30 (homes in after its peak), Air Drop ×2 3×18 (plane bombs the flare),
-  Disco Ball ×1 22 lasers × 4 (no aiming, shooter immune).
+  Disco Ball ×1 22 lasers × 4 (no aiming, shooter immune), Piano Drop ×2 35, Snowball ×4 10-35 (grows as it rolls),
+  Cow ×3 30 (wanders, farts, trots off), Whoopee Cushion ×3 5 + fall, Tornado ×2 15 + fall, Shrink Ray ×2 (half size
+  and half damage for the target's next two turns), Block Bomb ×4 (builds a mound), Swap ×2 (no aiming).
+- Weapon menu: four tabs of six, no scrolling at 700x260. Adding a weapon means keeping the tabs even (`PER_TAB`).
+  Tabs aren't buttons on purpose, so arrows and the D-pad stay on the weapons; PgUp/PgDn and bumpers turn tabs.
+- After removing blocks, call `game.changed(x, y, r)`: it redraws, updates the aim line and drops loose trees.
+  A buried player always keeps an air pocket (`keepAir`).
 - Super weapons (×1 each, no aiming; locked until that player has taken 3 turns, `turnsToUnlock`): Giant Rubber Duck squashes the other player and
   flattens the map, so the shooter wins (left standing on a pillar); Nuke (a distant missile launch, a very slow fall while both players say "oops.", then the blast) wipes out the whole map and launches both
   players, so everybody loses (draw). Both end the round immediately; the end screen explains what happened. Multi-blast weapons are tuned so a perfect hit is
@@ -87,7 +97,10 @@ audio, terrain, weapons, characters, game, main.
 - Water: landing in it costs 10 life once, then the player floats in a rubber ring (`pl.floating`) and throws as usual.
 - Levels: Rolling Hills, Big Mountain, Canyon, Islands (water), Underground Caves (start inside caves, dig out),
   Castle Siege (low brick walls around each player; normal lobs clear them), The Great Wall (huge brick wall in the
-  middle), Candy Land (cake/frosting blocks), Cheese Moon (half gravity, stars, Swiss-cheese holes).
+  middle), Candy Land (cake/frosting blocks), Cheese Moon (half gravity, stars, Swiss-cheese holes),
+  Volcano (lava rises each round but stops below the starting ground; touching it = ash and a loss; god mode floats on
+  a rock), Bouncy Castle (extra bounce, soft falls), Haunted House (ghost swallows shots), Toy Room (toy train blocks
+  low shots), Jello World (shots sink in first, soft falls). Hazards aren't in the aim line, because they move.
   Caves and moon draw a dark back wall where ground was dug out.
 - Speech bubbles: characters react when hurt, when a shot misses them (taunt), when they fall, hit themselves
   or win; during the nuke both say "oops.".

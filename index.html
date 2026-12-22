@@ -12,20 +12,20 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" href="icons/icon-192.png">
   <title>Block Lobbers</title>
-  <meta name="description" content="Two players take turns lobbing rocks, bombs and a disco ball across a blocky landscape. Last one standing wins. Free in your browser.">
+  <meta name="description" content="Two players take turns lobbing bombs, pianos and a very gassy cow across a blocky landscape. Last one standing wins. Free in your browser.">
   <!-- Link previews. Image source: social/card.html -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MemoryLeak Games">
   <meta property="og:url" content="https://memoryleakgames.com/block-lobbers/">
   <meta property="og:title" content="Block Lobbers">
-  <meta property="og:description" content="Two players take turns lobbing rocks, bombs and a disco ball. Last one standing wins.">
+  <meta property="og:description" content="Two players take turns lobbing bombs, pianos and a very gassy cow. Last one standing wins.">
   <meta property="og:image" content="https://memoryleakgames.com/block-lobbers/social/card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Block Lobbers: two pixel-art players face off across a blocky landscape with a tall stone wall between them.">
+  <meta property="og:image:alt" content="Block Lobbers: two pixel-art players face off from little castles while a cow flies through the air.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Block Lobbers">
-  <meta name="twitter:description" content="Two players take turns lobbing rocks, bombs and a disco ball. Last one standing wins.">
+  <meta name="twitter:description" content="Two players take turns lobbing bombs, pianos and a very gassy cow. Last one standing wins.">
   <meta name="twitter:image" content="https://memoryleakgames.com/block-lobbers/social/card.png">
   <link rel="stylesheet" href="css/styles.css">
 </head>
@@ -211,8 +211,9 @@
     <dialog class="weapon-menu" id="weapon-menu" aria-labelledby="weapon-menu-title">
       <form method="dialog"><button class="dlg-close" aria-label="Close" data-ml-back>✕</button></form>
       <h2 id="weapon-menu-title">Choose a weapon</h2>
-      <div class="wm-grid" id="wm-grid"></div>
-      <p class="wm-hint key-only"><kbd>PgUp</kbd> / <kbd>PgDn</kbd> or <kbd>Tab</kbd> switch weapons · <kbd>W</kbd> opens this menu · <kbd>Esc</kbd> closes it</p>
+      <div class="wm-tabs" id="wm-tabs" role="tablist" aria-label="Kinds of weapons"></div>
+      <div class="wm-grid" id="wm-grid" role="tabpanel"></div>
+      <p class="wm-hint key-only"><kbd>PgUp</kbd> / <kbd>PgDn</kbd> change tab · <kbd>W</kbd> opens and closes this menu · <kbd>Esc</kbd> closes it</p>
       <p class="wm-hint pad-only" id="wm-pad-hint"></p>
     </dialog>
 
@@ -319,10 +320,12 @@
   </div>
 
   <script src="js/audio.js"></script>
+  <script src="js/scenery.js"></script>
   <script src="js/terrain.js"></script>
   <script src="js/weapons.js"></script>
   <script src="js/characters.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/tricks.js"></script>
   <script src="js/input.js"></script>
   <script src="js/share.js"></script>
   <script src="js/main.js"></script>
