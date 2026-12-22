@@ -141,7 +141,7 @@
         if (d >= r) continue;
         const k = 1 - (d / r) * 0.55;
         this.damage(pl, Math.max(1, Math.round(blast.damage * this.throwPower)), "");
-        this.launch(pl, (pl.x < x ? -1 : 1) * rand(45, 85) * k, 190 * k);
+        this.launch(pl, (pl.x < x ? -1 : 1) * rand(45, 85) * k, 145 * k);
       }
     },
 

@@ -118,7 +118,7 @@
         b.type = "button";
         b.className = "lv-item";
         b.dataset.level = id;
-        b.innerHTML = `<img src="${levelPicture(id)}" alt=""><span class="lv-name">${info.name}</span><span class="lv-desc">${info.desc}</span>`;
+        b.innerHTML = `<img alt=""><span class="lv-name">${info.name}</span><span class="lv-desc">${info.desc}</span>`;
         b.addEventListener("click", () => {
           level = id;
           store.set("lobbers.terrain", level);
@@ -132,6 +132,14 @@
     levelItems.forEach((b) => b.classList.toggle("selected", b.dataset.level === level));
     levelMenu.showModal();
     levelItems.find((b) => b.dataset.level === level).focus();
+    paintLevels();
+  }
+  // Draws the missing pictures one at a time, so the menu opens right away on a phone.
+  function paintLevels() {
+    const b = levelMenu.open && levelItems.find((item) => !item.querySelector("img").src);
+    if (!b) return;
+    b.querySelector("img").src = levelPicture(b.dataset.level);
+    setTimeout(paintLevels, 16);
   }
   levelMenu.addEventListener("click", (e) => {
     if (e.target === levelMenu) levelMenu.close();
@@ -152,8 +160,9 @@
   const PER_TAB = L.WEAPONS.length / L.WEAPON_TABS.length;
   let weaponTab = 0;
   const tabButtons = L.WEAPON_TABS.map((tab, i) => {
-    const b = document.createElement("button");
-    b.type = "button";
+    // Not a <button>, so arrow keys and the D-pad stay on the weapons. Tabs have their own keys.
+    const b = document.createElement("div");
+    b.tabIndex = -1;
     b.className = "wm-tab";
     b.setAttribute("role", "tab");
     b.setAttribute("aria-controls", "wm-grid");
