@@ -17,7 +17,6 @@
   const CHARACTERS = [
     {
       id: "kid", name: "Kid", top: 28,
-      say: { hurt: ["Ow!", "Mooom!", "Not fair!"], taunt: ["Ha! Missed!", "Nope!", "Too slow!"], win: ["Easy peasy!", "Woo-hoo!"] },
       arm: (tm) => [tm.dark, SKIN],
       draw(R, tm) {
         R(-5, -9, 4, 9, "#26314a"); R(1, -9, 4, 9, "#26314a");
@@ -30,7 +29,6 @@
     },
     {
       id: "robot", name: "Robot", top: 34,
-      say: { hurt: ["OUCH. ERROR.", "DOES NOT COMPUTE"], taunt: ["MISS DETECTED.", "BEEP BOOP. HA."], win: ["VICTORY.EXE"], fall: ["WHEEE.EXE"] },
       arm: () => ["#6b7280", "#374151"],
       draw(R, tm) {
         R(-5, -9, 4, 9, "#6b7280"); R(1, -9, 4, 9, "#6b7280");
@@ -44,7 +42,6 @@
     },
     {
       id: "astronaut", name: "Astronaut", top: 30,
-      say: { hurt: ["Houston, ouch!", "Oof!"], taunt: ["Missed by a light-year!", "Not even close!"], win: ["One giant win!"] },
       arm: () => ["#e5e7eb", "#9ca3af"],
       draw(R, tm) {
         R(-5, -9, 4, 9, "#e5e7eb"); R(1, -9, 4, 9, "#e5e7eb");
@@ -57,7 +54,6 @@
     },
     {
       id: "pirate", name: "Pirate", top: 30,
-      say: { hurt: ["Arrr!", "Shiver me timbers!"], taunt: ["Ye missed, matey!", "Arrr, nope!"], win: ["Yo ho ho!"], self: ["Blimey..."] },
       arm: () => ["#e5e7eb", SKIN],
       draw(R, tm) {
         R(-5, -9, 4, 9, "#1f2937"); R(1, -9, 4, 9, "#1f2937");
@@ -72,7 +68,6 @@
     },
     {
       id: "wizard", name: "Wizard", top: 41,
-      say: { hurt: ["My beard!", "Ouch, my hat!"], taunt: ["Ha! Magic shield!", "Missed me!"], win: ["Abraca-WIN!"] },
       arm: (tm) => [tm.dark, SKIN],
       draw(R, tm) {
         R(-4, -2, 3, 2, "#3f2a1d"); R(2, -2, 3, 2, "#3f2a1d");
@@ -87,7 +82,6 @@
     },
     {
       id: "princess", name: "Princess", top: 34,
-      say: { hurt: ["How rude!", "My crown!"], taunt: ["Missed, peasant!", "Hmph!"], win: ["Bow down!"] },
       arm: (tm) => [tm.main, SKIN],
       draw(R, tm) {
         R(-4, -3, 3, 3, "#f472b6"); R(1, -3, 3, 3, "#f472b6");
@@ -103,7 +97,6 @@
     },
     {
       id: "hero", name: "Super Hero", top: 29,
-      say: { hurt: ["Not today!", "Oof!"], taunt: ["Too slow!", "Super dodge!"], win: ["Justice!"] },
       arm: (tm) => [tm.main, "#1f2937"],
       draw(R, tm) {
         R(-10, -19, 5, 15, tm.dark); R(-11, -8, 3, 4, tm.dark);
@@ -120,7 +113,6 @@
     },
     {
       id: "dino", name: "Dino Suit", top: 32,
-      say: { hurt: ["RAWR!?", "Ow ow ow!"], taunt: ["RAWR! Missed!", "Ha!"], win: ["RAAAAWR!"], fall: ["RAWR-AAAH!"] },
       arm: () => ["#4ade80", "#16a34a"],
       draw(R, tm) {
         const G = "#4ade80";
@@ -138,7 +130,6 @@
     },
     {
       id: "chicken", name: "Chicken", top: 32,
-      say: { hurt: ["BAWK!", "BAWK BAWK!?"], taunt: ["Bawk bawk, missed!", "Cluck!"], win: ["Winner winner!"], self: ["Bawk...?"], fall: ["BAAAWK!"], lose: ["bawk..."] },
       arm: () => ["#f8fafc", "#e2e8f0"],
       draw(R, tm) {
         const Wt = "#f8fafc";
@@ -156,7 +147,122 @@
     },
   ];
 
-  // Speech bubble lines used when a character has none of their own for that moment.
+  // Speech-bubble lines, by character and kind of moment:
+  //   hurt, taunt (the other player missed), fall, self (hit themselves), win, lose,
+  //   god (a hit did nothing in god mode), fart (the cow), jail (locked up), free (let out).
+  // Keep them under about 28 letters, and joke about the situation, never the player.
+  const LINES = {
+    kid: {
+      hurt: ["Ow!", "Mooom!", "Not fair!", "I'm telling!", "That was my good shirt!", "Time out! TIME OUT!", "Do-over!"],
+      taunt: ["Ha! Missed!", "Nope!", "Too slow!", "My turn, my turn!", "Were you even trying?", "Nice try, sky-thrower!"],
+      fall: ["Wheee! Wait, no!", "Whoooa!", "Again! Again!"],
+      self: ["I meant to do that.", "Nobody saw that.", "Oops. Homework did it."],
+      win: ["Easy peasy!", "Woo-hoo!", "Ice cream for everyone!", "Can I stay up late now?"],
+      lose: ["Best of three?", "My controller broke!", "One more! Pleeease!"],
+      god: ["Can't hurt me, I'm on base!", "Infinity shield!", "Tickles!", "I ate my vegetables!", "No tag-backs!", "Mom says I'm invincible!"],
+      fart: ["EWWWW!", "It wasn't me!", "Hahaha! It FARTED!", "Who fed it beans?", "Smells like gym class!"],
+      jail: ["I want my mommy!", "Is this a time-out?", "But I have homework!", "Do I get a snack in here?"],
+      free: ["Recess!", "I was good the whole time!", "Free! Can I have a snack?"],
+    },
+    robot: {
+      hurt: ["OUCH. ERROR.", "DOES NOT COMPUTE", "PAIN.EXE HAS STARTED", "WARRANTY VOID.", "WHO THREW THAT. RUDE.", "LOW ON HUGS."],
+      taunt: ["MISS DETECTED.", "BEEP BOOP. HA.", "AIM: 404 NOT FOUND", "LAUGH.EXE. HA. HA.", "CALCULATING... NOPE."],
+      fall: ["WHEEE.EXE", "FLOOR NOT FOUND.", "GRAVITY UPDATE. BAD."],
+      self: ["USER ERROR. I AM USER.", "I BLAME THE WI-FI.", "UNDO. UNDO. UNDO."],
+      win: ["VICTORY.EXE", "HAPPY DANCE LOADING...", "ROBOTS 1. ROCKS 0."],
+      lose: ["POWERING DOWN...", "HAVE YOU TRIED A REMATCH?", "NEEDS NEW BATTERIES."],
+      god: ["DAMAGE: 0. SASS: 100.", "FIREWALL: ON.", "THAT TICKLED MY BOLTS.", "CHEAT CODE ACCEPTED.", "OUCH NOT INSTALLED."],
+      fart: ["GAS LEAK DETECTED!", "DELETING NOSE...", "SMELL SENSOR: BROKEN", "COW NEEDS AN UPDATE.", "WHY DO I HAVE A NOSE."],
+      jail: ["ESCAPE KEY NOT WORKING.", "ROBOT IN A BOX. AGAIN.", "I AM IN SLEEP MODE.", "BEEP. BOOP. OOPS."],
+      free: ["UNLOCKED!", "REBOOT COMPLETE.", "FREEDOM.EXE"],
+    },
+    astronaut: {
+      hurt: ["Houston, ouch!", "Oof!", "Meteor! METEOR!", "That dented my helmet!", "We have a problem!", "My space snacks!"],
+      taunt: ["Missed by a light-year!", "Not even close!", "Try aiming at this planet!", "Lost in space!", "That one's in orbit now."],
+      fall: ["One small step... AAAH!", "Gravity! I forgot!", "Bad landing!"],
+      self: ["Houston, I did a dumb.", "Wrong button!", "That wasn't on the checklist."],
+      win: ["One giant win!", "Mission complete!", "To the moon! Again!"],
+      lose: ["Abort! Abort!", "Send a rescue rocket.", "Back to space camp."],
+      god: ["Shields at 1,000 percent!", "Space suit: undefeated.", "I've hit bigger space dust.", "Was that a tiny comet?", "Nothing hurts in space!"],
+      fart: ["Closing my helmet!", "Houston, we have a stink!", "Out of clean air!", "That cow has liftoff!", "I can smell it in here!"],
+      jail: ["Smallest rocket ever.", "Houston, call a lawyer!", "I trained for tiny rooms.", "Where's the launch button?"],
+      free: ["We have liftoff!", "Finally, some space!", "Hatch open!"],
+    },
+    pirate: {
+      hurt: ["Arrr!", "Shiver me timbers!", "Me good leg!", "Ye scallywag!", "Me hat! Not me hat!", "That be mutiny!"],
+      taunt: ["Ye missed, matey!", "Arrr, nope!", "Me parrot aims better!", "Ye hit nothin' but fish!", "Two eye patches, have ye?"],
+      fall: ["Man overboard!", "Abandon ship!", "Arrr-AAAH!"],
+      self: ["Blimey...", "I walked me own plank.", "Blame the parrot."],
+      win: ["Yo ho ho!", "The treasure be mine!", "Pizza for the whole crew!"],
+      lose: ["Down with the ship...", "Me mum'll hear of this.", "Rematch, ye rascal!"],
+      god: ["Yer cannon be a pillow!", "Unsinkable, I be!", "Arrr, that tickled!", "Ghost pirates feel nothin'!", "Is that all, landlubber?"],
+      fart: ["That be fouler than me socks!", "Thar she blows!", "Poop deck! POOP DECK!", "Hold yer noses, crew!", "Even the fish be fleein'!"],
+      jail: ["I've been in worse brigs.", "Parrot, fetch the keys!", "I be innocent! Mostly.", "Do I get one phone gull?"],
+      free: ["Freedom, me hearties!", "The parrot did it!", "Back to the seven seas!"],
+    },
+    wizard: {
+      hurt: ["My beard!", "Ouch, my hat!", "You'll be a toad for that!", "I just ironed this robe!", "Curses! Real ones!", "My wand arm!"],
+      taunt: ["Ha! Magic shield!", "Missed me!", "I foresaw that. Badly aimed.", "Poof! Not there!", "Is your aim cursed?"],
+      fall: ["Floatius! FLOATIUS!", "I forgot my broom!", "Whoooosh!"],
+      self: ["Wrong spell.", "I read it upside down.", "The wand slipped."],
+      win: ["Abraca-WIN!", "Magic beats rocks!", "Behold! Me!"],
+      lose: ["I'm out of magic beans.", "Back to wizard school.", "I'll undo this. Somehow."],
+      god: ["Bubble of No-Ouch!", "Your rock is now a hug.", "Too magic to hurt!", "I'm 900. Try harder.", "Spell of Nope!"],
+      fart: ["What foul magic is this?!", "Vanish, stench! VANISH!", "My potions smell better!", "It's in my beard! MY BEARD!", "Who cast Stinkus Maximus?"],
+      jail: ["I forgot the door spell!", "Unlockius? Please-ius?", "My wand is out there!", "This cage is not enchanted."],
+      free: ["Ta-daaa!", "I meant to wait.", "Poof! Out!"],
+    },
+    princess: {
+      hurt: ["How rude!", "My crown!", "Guards! GUARDS!", "Not the dress!", "I shall write a letter!", "That's a royal ouch!"],
+      taunt: ["Missed, peasant!", "Hmph!", "My pony aims better!", "Try again. With style.", "I didn't even blink."],
+      fall: ["This is not a royal way down!", "My shoes!", "Catch me, somebody!"],
+      self: ["We shall not speak of this.", "That was the other princess.", "Oopsie-crown."],
+      win: ["Bow down!", "Cake for everyone!", "I rule. Literally."],
+      lose: ["I demand a rematch!", "Fine. Keep the castle.", "The crown was heavy anyway."],
+      god: ["The crown is bulletproof.", "You may not hurt me.", "Did a butterfly land on me?", "Royal decree: no ouch!", "Request denied."],
+      fart: ["Fetch my fanciest perfume!", "That cow is banished!", "A lady did NOT do that!", "I'm fainting! Dramatically!", "Open every window!"],
+      jail: ["Is there a nicer dungeon?", "I ordered a tower!", "Where is my dragon?", "This cage needs curtains."],
+      free: ["About time!", "One star. Lumpy bench.", "I saved myself, thanks."],
+    },
+    hero: {
+      hurt: ["Not today!", "Oof!", "My cape!", "Right in the logo!", "Villain!", "I felt that in my sidekick!"],
+      taunt: ["Too slow!", "Super dodge!", "My cape is laughing!", "Saved by great hair!", "Evil can't aim!"],
+      fall: ["I can fly! I can't fly!", "Up, up and... down!", "Cape, do something!"],
+      self: ["I'm my own worst enemy.", "Super oops.", "Cut! Take two!"],
+      win: ["Justice!", "Another day saved!", "Autographs later!"],
+      lose: ["To be continued...", "Wait for the sequel!", "My one weakness: losing."],
+      god: ["I'm the hero of this one!", "Abs of steel. All of me.", "Bounced off my cape!", "My power: being fine.", "Did you say something?"],
+      fart: ["My super nose! WHY?!", "Curse you, Captain Cow!", "A stench of pure evil!", "Cape over nose! Cape on!", "Now THAT'S a superpower."],
+      jail: ["I put bad guys in here!", "Wrong person! Check the cape!", "Sidekick? Anybody?", "Bars. My other weakness."],
+      free: ["The hero returns!", "Now where was I? Justice.", "Did you miss me?"],
+    },
+    dino: {
+      hurt: ["RAWR!?", "Ow ow ow!", "My tail!", "Watch the zipper!", "Not another meteor!", "RAWR means OW!"],
+      taunt: ["RAWR! Missed!", "Ha!", "Tiny arms, big dodge!", "Rawr means nope!", "65 million years of dodging!"],
+      fall: ["RAWR-AAAH!", "Dinos can't fly!", "Extinct agaaain!"],
+      self: ["My arms are too short!", "Rawr-ps.", "I can't see in this thing!"],
+      win: ["RAAAAWR!", "Top of the food chain!", "Dino nuggets for all!"],
+      lose: ["So THAT'S what happened.", "Extinct. Again.", "sad rawr..."],
+      god: ["Thick dino skin!", "Rawr means that tickled!", "Meteor-proof this time!", "Bounced off my belly!", "Can't zip through THIS!"],
+      fart: ["It's INSIDE the suit!", "RAWR means PEE-YEW!", "Is this the extinction?", "Unzip me! UNZIP ME!", "Prehistoric stink!"],
+      jail: ["Is this a museum?", "Do not feed the dino.", "Arms too short to pick locks!", "Sad zoo noises."],
+      free: ["The dino is loose!", "RAWR means bye, jail!", "Everybody run!"],
+    },
+    chicken: {
+      hurt: ["BAWK!", "BAWK BAWK!?", "My tail feathers!", "I'm not a nugget!", "Fowl play!", "You ruffled me!"],
+      taunt: ["Bawk bawk, missed!", "Cluck!", "Who's the chicken now?", "Winging it, are you?", "Egg-stremely bad aim!"],
+      fall: ["BAAAWK!", "These wings are fake!", "Flap! FLAP!"],
+      self: ["Bawk...?", "I laid an egg there.", "Egg on my face."],
+      win: ["Winner winner!", "I rule the roost!", "Bawk-tory!"],
+      lose: ["bawk...", "I'm going back to bed.", "I blame the rooster."],
+      god: ["Hard-boiled, baby!", "Feathers of steel!", "Cluck, cluck, no ouch!", "I'm un-peckable!", "This egg won't crack!"],
+      fart: ["BAWK! What died?!", "Worse than rotten eggs!", "And they say I stink!", "Not on my farm!", "Fowl! FOUL!"],
+      jail: ["Back in the coop!", "I'm free-range! FREE-RANGE!", "I'm no jailbird! Well...", "Bawk to the slammer."],
+      free: ["Free-range again!", "I flew the coop!", "Bawk in business!"],
+    },
+  };
+
+  // Used when a character has no lines of their own for a moment.
   const DEFAULT_LINES = {
     hurt: ["Ouch!", "Hey!", "Ow!"],
     taunt: ["Ha! Missed!", "Nope!"],
@@ -164,13 +270,25 @@
     self: ["Oops!", "Whoops..."],
     win: ["Yes!", "I win!"],
     lose: ["Noooo!", "Rematch!"],
+    god: ["Didn't feel a thing!", "Nice try!"],
+    fart: ["Pee-yew!", "What IS that smell?"],
+    jail: ["Hey! Let me out!", "I'm innocent!"],
+    free: ["Free at last!", "Finally!"],
   };
 
-  // A random line for a character and a kind of moment.
+  // A line for a character and a kind of moment. Works through all of them in random
+  // order before any comes back.
+  const bags = {};
   function characterLine(id, kind) {
-    const own = getCharacter(id).say || {};
+    const own = LINES[getCharacter(id).id] || {};
     const list = own[kind] || DEFAULT_LINES[kind] || ["..."];
-    return list[Math.floor(Math.random() * list.length)];
+    const key = `${id}|${kind}`;
+    const bag = bags[key] || (bags[key] = { left: [], last: "" });
+    if (!bag.left.length) bag.left = list.slice();
+    let i = Math.floor(Math.random() * bag.left.length);
+    if (bag.left[i] === bag.last && bag.left.length > 1) i = (i + 1) % bag.left.length;
+    bag.last = bag.left.splice(i, 1)[0];
+    return bag.last;
   }
 
   function getCharacter(id) {
@@ -211,5 +329,5 @@
     return cv.toDataURL();
   }
 
-  Object.assign(L, { TEAMS, CHARACTERS, getCharacter, characterLine, drawCharacter, characterPreview });
+  Object.assign(L, { TEAMS, CHARACTERS, LINES, getCharacter, characterLine, drawCharacter, characterPreview });
 })();

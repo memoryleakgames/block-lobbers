@@ -254,6 +254,7 @@
         scale: this.playerScale(),
         floating: false, // in the water, in a rubber ring (or on a rock in the lava)
         shrunk: 0, // own turns left at half size
+        jail: 0, // 2 = will miss a turn, 1 = missed it and still locked up (see tricks.js)
         ash: 0, // seconds since the lava got them
         vx: 0,
         godT: 0,
@@ -325,13 +326,18 @@
       this.terrainVersion += 1;
     }
 
-    startTurn() {
+    // again: the other player's turn was skipped, because they're in jail.
+    startTurn(again = false) {
       const p = this.players[this.cur];
+      if (p.jail) {
+        this.openJail(p);
+        this.say(p, "free", 0.3, 2.4);
+      }
       this.state = "aiming";
       this.players.forEach((pl) => this.keepAir(pl));
       if (!this.canUse(p, p.weapon)) p.weapon = 0;
       const unlocked = p.turns === SUPER_TURNS && !this.cheats.supers;
-      this.hooks.onBanner(`${p.name}'s turn`, unlocked ? "Super weapons unlocked!" : `Turn ${p.turns + 1}`, this.cur);
+      this.hooks.onBanner(`${p.name}'s turn`, again ? `${this.players[1 - this.cur].name} is in jail. Go again!` : unlocked ? "Super weapons unlocked!" : `Turn ${p.turns + 1}`, this.cur);
       this.hooks.onAnnounce(`${p.name}'s turn.${unlocked ? " Super weapons unlocked!" : ""}`);
       this.sound.turn();
     }
@@ -505,12 +511,17 @@
       }
       if (this.ammoLeft(p, p.weapon) !== Infinity) p.ammo[p.weapon] -= 1;
       this.hitThisTurn = new Set(); // who got hurt by this shot (for reactions)
-      this.turnSuper = !!w.super;
+      this.turnSuper = w.kind === "duck" || w.kind === "nuke"; // no chatter during the big ones
       this.throwPower = p.shrunk ? 0.5 : 1;
       this.noTaunt = false;
       this.projs = [];
       this.specials = [];
-      if (w.super) {
+      if (w.kind === "jail") {
+        const foe = this.players[1 - p.i];
+        this.specials.push({ type: "jail", foe, t: 0, y: Math.min(-20, foe.y - 500), vy: 200 });
+        this.noTaunt = true;
+        this.sound.drop();
+      } else if (w.super) {
         const foe = this.players[1 - p.i];
         const x = w.kind === "duck" ? clamp(foe.x, 120, W - 120) : W / 2;
         const sp = { type: w.kind, shooter: p, foe, w, phase: "in", t: 0, x, y: -260, vy: 120, dir: foe.x > p.x ? 1 : -1 };
@@ -1021,13 +1032,16 @@
     // Shows a speech bubble over a player: a random line of that character for this
     // kind of moment (hurt, taunt, fall, self, win, lose), after an optional delay.
     say(pl, kind, delay = 0, life = 2) {
-      this.sayText(pl, L.characterLine(pl.char, kind), delay, life);
+      // Reactions to the cow and the jail are too good to be talked over by an "Ouch!".
+      const now = this.bubbles.find((b) => b.pl === pl);
+      if (now && now.keep && now.t < 1.6 && kind !== "win" && kind !== "lose" && kind !== "free") return;
+      this.sayText(pl, L.characterLine(pl.char, kind), delay, life, kind === "fart" || kind === "jail");
     }
 
-    sayText(pl, text, delay = 0, life = 2) {
+    sayText(pl, text, delay = 0, life = 2, keep = false) {
       if (!pl || pl.blown || pl.squash) return;
       this.bubbles = this.bubbles.filter((b) => b.pl !== pl);
-      this.bubbles.push({ pl, text, t: -delay, life });
+      this.bubbles.push({ pl, text, t: -delay, life, keep });
     }
 
     damage(pl, dmg, label) {
@@ -1049,13 +1063,15 @@
       }
     }
 
-    // God mode: a hit does nothing at all.
+    // God mode: a hit does nothing at all, except give them something to say.
     shrugOff(pl) {
       if (this.hitThisTurn) this.hitThisTurn.add(pl);
       if (pl.godT > 0) return; // once is enough for a burst of disco lasers
       pl.godT = 0.5;
       this.texts.push({ x: pl.x, y: pl.y - bodyH(pl) - 20, text: "God mode!", color: "#fde047", t: 0, big: true });
       this.sound.pop();
+      const busy = this.bubbles.some((b) => b.pl === pl && b.t < 1.5);
+      if (!busy) this.say(pl, "god", 0.1, 2.4);
     }
 
     // ---------- Specials: air-drop plane and disco ball ----------
@@ -1309,7 +1325,12 @@
       if (alive.length < 2) return this.finish(alive[0] || null);
       if (this.raiseLava()) return; // comes back here when it's done
       this.lavaMoved = false;
-      this.cur = 1 - this.cur;
+      const next = this.players[1 - this.cur];
+      if (next.jail === 2) {
+        next.jail = 1; // misses this turn
+        return this.startTurn(true);
+      }
+      this.cur = next.i;
       this.startTurn();
     }
 
@@ -1323,6 +1344,7 @@
       this.result = { winner, players: this.players, ...(this.ending || {}) };
       if (winner) {
         winner.winT = 0.001;
+        if (winner.jail) this.openJail(winner);
         this.say(winner, "win", 0.5, 3.5);
         this.sound.win();
       } else {
@@ -1613,6 +1635,7 @@
       this.drawGround(c, this.terrainCanvas);
       this.drawTrain(c);
       this.players.forEach((pl) => this.drawPlayer(c, pl));
+      this.drawJails(c);
       this.drawGhost(c);
       for (const p of this.projs) this.drawProj(c, p);
       for (const s of this.specials) this.drawSpecial(c, s);
@@ -1981,9 +2004,9 @@
         const pl = b.pl;
         const pop = Math.min(1, b.t / 0.12); // quick pop-in
         const fade = b.t > b.life - 0.3 ? (b.life - b.t) / 0.3 : 1;
-        const x = clamp(pl.x, 70, W - 70);
-        const by = this.tagTop(pl) - 40;
         const w = c.measureText(b.text).width + 22;
+        const x = clamp(pl.x, w / 2 + 6, W - w / 2 - 6);
+        const by = this.tagTop(pl) - 40;
         c.save();
         c.globalAlpha = fade;
         c.translate(pl.x, by + 38);

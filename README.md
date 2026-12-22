@@ -30,7 +30,7 @@ and can be changed in the middle of a game.
 - Pick **100, 150, 200 or 300 health** on the start screen. Take turns until someone runs out.
 - The **Cheats** button (start screen and pause menu) has god mode for either player, giant and tiny players,
   moon gravity, endless ammo and more.
-- The two super weapons unlock after you have taken three turns.
+- The super weapons unlock after you have taken three turns.
 - Fall in the water and you lose 10 health, then float in a rubber ring.
 - A closer hit does more damage. A direct hit does the most.
 - If the ground under a player is blown away, they fall, and a long fall hurts.
@@ -49,10 +49,11 @@ Cheese Moon (low gravity) and five with their own surprises:
 | Toy Room | Dominoes, a bed, toy blocks, and a toy train that blocks low shots |
 | Jello World | Shots sink in before they go off. Falling doesn't hurt |
 
-Characters talk back in speech bubbles when they get hit, dodge a shot, fall or win.
+Characters talk back in speech bubbles when they get hit, dodge a shot, fall, win, shrug off a hit in god mode,
+land in jail or smell the cow.
 
 ### Weapons
-The weapon menu has four tabs of six. PgUp / PgDn or a controller's bumpers change tab.
+The weapon menu has five tabs. PgUp / PgDn or a controller's bumpers change tab.
 
 | Weapon | Ammo | What it does |
 | --- | --- | --- |
@@ -79,10 +80,11 @@ The weapon menu has four tabs of six. PgUp / PgDn or a controller's bumpers chan
 | Block Bomb | 4 | Builds a hill where it lands |
 | Swap | 2 | The players trade places; no aiming |
 
-**Super weapons** (one of each per game) end the round on the spot:
+**Super weapons** (one of each per game). The duck and the nuke end the round on the spot:
 
 | Weapon | What it does |
 | --- | --- |
+| Jail | A cage drops on the other player, and they miss a turn. No damage, and it works on god mode too |
 | Giant Rubber Duck | Falls on the other player and squashes the whole map flat. **You win!** |
 | Nuke | Blows up the whole world. **Everybody loses!** |
 
