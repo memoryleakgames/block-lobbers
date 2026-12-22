@@ -148,7 +148,34 @@
 
   const turnsText = (n) => `${n} ${n === 1 ? "turn" : "turns"}`;
 
-  // Weapon menu: one button per weapon, with icon, name, ammo and a short description.
+  // Weapon menu: four tabs of six weapons, so it fits a small phone without scrolling.
+  const PER_TAB = L.WEAPONS.length / L.WEAPON_TABS.length;
+  let weaponTab = 0;
+  const tabButtons = L.WEAPON_TABS.map((tab, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "wm-tab";
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-controls", "wm-grid");
+    b.innerHTML = `<img src="${L.weaponIcon(tab.icon)}" alt=""><span>${tab.name}</span>`;
+    b.addEventListener("click", () => showWeaponTab(i));
+    $("wm-tabs").appendChild(b);
+    return b;
+  });
+  function showWeaponTab(i) {
+    weaponTab = (i + tabButtons.length) % tabButtons.length;
+    tabButtons.forEach((b, k) => b.setAttribute("aria-selected", String(k === weaponTab)));
+    menuItems.forEach((b, k) => (b.hidden = Math.floor(k / PER_TAB) !== weaponTab));
+  }
+  // Next or previous tab (bumpers, PgUp / PgDn), with the first usable weapon focused.
+  function turnWeaponTab(dir) {
+    showWeaponTab(weaponTab + dir);
+    const first = menuItems.find((b) => !b.hidden && !b.disabled);
+    (first || tabButtons[weaponTab]).focus();
+    sound.tick();
+  }
+
+  // One button per weapon, with icon, name, ammo and a short description.
   const menuItems = L.WEAPONS.map((w, i) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -181,6 +208,7 @@
     });
     game.releaseKeys();
     fillPadHelp(); // the menu's hint names the controller's buttons
+    showWeaponTab(Math.floor(p.weapon / PER_TAB));
     weaponMenu.showModal();
     menuItems[p.weapon].focus();
   }
@@ -663,6 +691,10 @@
     if (help.open || levelMenu.open || pauseMenu.open || settingsDlg.open || cheatsMenu.open) return; // dialogs handle their own keys
     if (weaponMenu.open) {
       if (e.key === "w" || e.key === "W") weaponMenu.close();
+      if (e.key === "PageUp" || e.key === "PageDown") {
+        e.preventDefault();
+        turnWeaponTab(e.key === "PageUp" ? -1 : 1);
+      }
       return;
     }
     const typing = e.target instanceof HTMLInputElement && e.target.type !== "radio";
@@ -822,6 +854,7 @@
     ];
     $("pad-help-rows").innerHTML = rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join("");
     $("wm-pad-hint").textContent =
+      `${input.label("prev", undefined, "pad")} / ${input.label("next", undefined, "pad")} change tab · ` +
       `${input.label("confirm", undefined, "pad")} picks a weapon · ${input.label("weapons", undefined, "pad")} or ` +
       `${input.label("back", undefined, "pad")} closes this menu`;
   }
@@ -860,6 +893,10 @@
     if (dlg === weaponMenu && padHit("weapons")) {
       weaponMenu.close();
       return;
+    }
+    if (dlg === weaponMenu) {
+      if (padHit("prev")) turnWeaponTab(-1);
+      if (padHit("next")) turnWeaponTab(1);
     }
     // Gameplay only when no menu is open now or was open last frame, so the button press
     // that closed a menu doesn't also fire.

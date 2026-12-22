@@ -211,8 +211,9 @@
     <dialog class="weapon-menu" id="weapon-menu" aria-labelledby="weapon-menu-title">
       <form method="dialog"><button class="dlg-close" aria-label="Close" data-ml-back>✕</button></form>
       <h2 id="weapon-menu-title">Choose a weapon</h2>
-      <div class="wm-grid" id="wm-grid"></div>
-      <p class="wm-hint key-only"><kbd>PgUp</kbd> / <kbd>PgDn</kbd> or <kbd>Tab</kbd> switch weapons · <kbd>W</kbd> opens this menu · <kbd>Esc</kbd> closes it</p>
+      <div class="wm-tabs" id="wm-tabs" role="tablist" aria-label="Kinds of weapons"></div>
+      <div class="wm-grid" id="wm-grid" role="tabpanel"></div>
+      <p class="wm-hint key-only"><kbd>PgUp</kbd> / <kbd>PgDn</kbd> change tab · <kbd>W</kbd> opens and closes this menu · <kbd>Esc</kbd> closes it</p>
       <p class="wm-hint pad-only" id="wm-pad-hint"></p>
     </dialog>
 
@@ -319,10 +320,12 @@
   </div>
 
   <script src="js/audio.js"></script>
+  <script src="js/scenery.js"></script>
   <script src="js/terrain.js"></script>
   <script src="js/weapons.js"></script>
   <script src="js/characters.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/tricks.js"></script>
   <script src="js/input.js"></script>
   <script src="js/share.js"></script>
   <script src="js/main.js"></script>

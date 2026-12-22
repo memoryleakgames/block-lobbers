@@ -234,6 +234,86 @@
       this.noise({ dur: 3, vol: 0.35, from: 500, to: 50, delay: 0.6 });
     }
 
+    moo() {
+      this.tone({ freq: 165, to: 130, dur: 0.75, type: "sawtooth", vol: 0.1 });
+      this.tone({ freq: 210, to: 168, dur: 0.6, type: "triangle", vol: 0.16, delay: 0.08 });
+    }
+
+    // A fluttering raspberry, `dur` seconds long.
+    fart(dur) {
+      const n = Math.round(dur * 26);
+      for (let i = 0; i < n; i++) {
+        const f = 95 - (i / n) * 45 + Math.random() * 28;
+        this.tone({ freq: f, to: f * 0.7, dur: 0.045, type: "sawtooth", vol: 0.2, delay: (i / n) * dur });
+      }
+      this.noise({ dur, vol: 0.12, from: 500, to: 160 });
+    }
+
+    pianoNote() {
+      [523, 659, 784].forEach((f, i) => this.tone({ freq: f, dur: 0.35, type: "triangle", vol: 0.12, delay: i * 0.07 }));
+    }
+
+    pianoCrash() {
+      [131, 139, 185, 262, 277, 392, 415, 587, 622].forEach((f, i) =>
+        this.tone({ freq: f, dur: 1.1 + Math.random() * 0.5, type: "triangle", vol: 0.09, delay: i * 0.012 })
+      );
+    }
+
+    zap() {
+      this.tone({ freq: 1500, to: 500, dur: 0.3, type: "sawtooth", vol: 0.07 });
+      this.tone({ freq: 760, to: 1900, dur: 0.3, type: "sine", vol: 0.08 });
+    }
+
+    shrink() {
+      [1100, 930, 780, 650, 540, 450].forEach((f, i) => this.tone({ freq: f, to: f * 0.8, dur: 0.09, vol: 0.09, delay: i * 0.07 }));
+    }
+
+    swap() {
+      this.tone({ freq: 300, to: 1300, dur: 0.22, type: "sine", vol: 0.16 });
+      this.tone({ freq: 1300, to: 300, dur: 0.22, type: "sine", vol: 0.16, delay: 0.2 });
+    }
+
+    build() {
+      for (let i = 0; i < 6; i++) this.tone({ freq: 130 + i * 28, to: 90, dur: 0.08, type: "triangle", vol: 0.24, delay: i * 0.055 });
+      this.noise({ dur: 0.45, vol: 0.2, from: 700, to: 200 });
+    }
+
+    wind() {
+      for (let i = 0; i < 4; i++) {
+        this.noise({ dur: 0.9, vol: 0.28, filter: "bandpass", from: 380 + (i % 2) * 420, to: 800 - (i % 2) * 420, delay: i * 0.68 });
+      }
+    }
+
+    boing() {
+      this.tone({ freq: 170, to: 520, dur: 0.18, type: "sine", vol: 0.24 });
+      this.tone({ freq: 520, to: 260, dur: 0.16, type: "sine", vol: 0.12, delay: 0.17 });
+    }
+
+    splat() {
+      this.noise({ dur: 0.16, vol: 0.24, from: 900, to: 240 });
+      this.tone({ freq: 240, to: 90, dur: 0.18, type: "sine", vol: 0.2 });
+    }
+
+    boo() {
+      this.tone({ freq: 700, to: 180, dur: 0.12, type: "sine", vol: 0.2 }); // gulp
+      this.tone({ freq: 310, to: 230, dur: 0.75, type: "sine", vol: 0.2, delay: 0.25 });
+      this.tone({ freq: 318, to: 236, dur: 0.75, type: "triangle", vol: 0.12, delay: 0.25 });
+    }
+
+    choo() {
+      for (const d of [0, 0.24]) for (const f of [587, 740, 880]) this.tone({ freq: f, dur: d ? 0.4 : 0.16, vol: 0.05, delay: d });
+    }
+
+    sizzle() {
+      this.noise({ dur: 0.9, vol: 0.3, filter: "highpass", from: 5200, to: 2200 });
+      this.tone({ freq: 300, to: 60, dur: 0.4, type: "sine", vol: 0.2 });
+    }
+
+    rumble() {
+      this.noise({ dur: 1.5, vol: 0.4, from: 240, to: 70 });
+      this.tone({ freq: 55, to: 38, dur: 1.4, type: "sine", vol: 0.35 });
+    }
+
     draw() {
       [523, 494, 440, 392].forEach((f, i) =>
         this.tone({ freq: f, dur: 0.16, vol: 0.1, delay: i * 0.14 })

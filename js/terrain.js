@@ -1,128 +1,38 @@
 // Terrain: a grid of square blocks that can be generated in several styles
-// and blown apart by explosions.
+// and blown apart by explosions. How it looks is in scenery.js.
 (function () {
   "use strict";
 
   const L = (window.Lobbers = window.Lobbers || {});
 
-  // The playfield is 1152x648 pixels, built from 6x6 pixel blocks.
-  const W = 1152;
-  const H = 648;
+  const { T, GW, GH, LW, LH, Painter } = L; // block types and grid size (scenery.js)
+
+  // The playfield is 1152x648 pixels, built from 6x6 pixel blocks (192 x 108).
   const CELL = 6;
-  const GW = W / CELL; // 192 columns
-  const GH = H / CELL; // 108 rows
+  const W = GW * CELL;
+  const H = GH * CELL;
   // Terrain shapes are designed on a 160x90 grid and scaled to the real one.
   const SX = GW / 160;
   const SY = GH / 90;
 
-  const T = {
-    AIR: 0,
-    GRASS: 1,
-    DIRT: 2,
-    STONE: 3,
-    BEDROCK: 4, // bottom rows, can't be destroyed
-    SAND: 5,
-    SNOW: 6,
-    CLAY: 7,
-    CLAY_LIGHT: 8,
-    BRICK: 9,
-    FROSTING: 10,
-    CAKE: 11,
-    CREAM: 12,
-    CHEESE: 13,
-    RIND: 14,
-  };
-
-  // Base RGB color for each block type (indexed by type number).
-  const BASE = [
-    null,
-    [94, 178, 72], // grass
-    [139, 99, 64], // dirt
-    [122, 125, 136], // stone
-    [50, 48, 60], // bedrock
-    [226, 203, 140], // sand
-    [238, 244, 252], // snow
-    [181, 92, 60], // clay
-    [214, 140, 88], // light clay
-    [168, 162, 158], // castle brick
-    [244, 143, 177], // pink frosting
-    [125, 78, 55], // chocolate cake
-    [250, 236, 210], // cream filling
-    [252, 211, 77], // cheese
-    [222, 165, 40], // cheese rind
-  ];
-
-  // Levels. sun = sun position on a 960x540 design screen. gravity = multiplier (1 = normal).
+  // Levels. The colors and drawings are in scenery.js (LOOKS, same ids).
+  // gravity = multiplier (1 = normal). top / fill = blocks for ground that gets added.
+  // softFall = falling doesn't hurt. extraBounce = thrown things bounce one more time.
   const THEMES = {
-    hills: {
-      name: "Rolling Hills",
-      desc: "Gentle green hills. A good place to start.",
-      sky: ["#5aaef0", "#d4f0ff"],
-      far: ["#a9dbb2", "#86c697"],
-      sun: [780, 90],
-    },
-    mountain: {
-      name: "Big Mountain",
-      desc: "A huge peak in the middle. Lob over it!",
-      sky: ["#3f84d8", "#dcecff"],
-      far: ["#bccbe2", "#9cb0cf"],
-      sun: [150, 80],
-    },
-    canyon: {
-      name: "Canyon",
-      desc: "Two cliffs and a deep canyon between them.",
-      sky: ["#ef8354", "#ffe3ad"],
-      far: ["#eab08a", "#d48a6c"],
-      sun: [480, 170],
-    },
-    islands: {
-      name: "Islands",
-      desc: "Little islands in the sea. Don't fall in!",
-      sky: ["#38b2e6", "#cdf6ff"],
-      far: ["#93dbd3", "#73c8c2"],
-      sun: [820, 70],
-      waterRow: 66,
-    },
-    caves: {
-      name: "Underground Caves",
-      desc: "You start underground. Dig your way out!",
-      sky: ["#56688a", "#b4c2d6"],
-      far: ["#8592ab", "#6d7a94"],
-      sun: [800, 70],
-      backWall: true,
-    },
-    castle: {
-      name: "Castle Siege",
-      desc: "Each player hides in a castle. Knock down the walls!",
-      sky: ["#6aa7e0", "#e5f2ff"],
-      far: ["#9fc7a8", "#7fb08b"],
-      sun: [170, 80],
-    },
-    wall: {
-      name: "The Great Wall",
-      desc: "A giant wall in the middle. Over it or through it?",
-      sky: ["#5aa0d8", "#f3f0e4"],
-      far: ["#d3c4a3", "#bba98a"],
-      sun: [800, 70],
-    },
-    candy: {
-      name: "Candy Land",
-      desc: "Cake, frosting and sprinkles. Delicious destruction!",
-      sky: ["#f9a8d4", "#fdeef6"],
-      far: ["#d8c7fe", "#b9a2f8"],
-      sun: [800, 90],
-    },
-    moon: {
-      name: "Cheese Moon",
-      desc: "Low gravity! Shots float in big, slow arcs.",
-      sky: ["#070b1f", "#25295a"],
-      far: ["#4b5068", "#383c52"],
-      sun: [190, 90],
-      earth: true,
-      stars: true,
-      gravity: 0.5,
-      backWall: true,
-    },
+    hills: { name: "Rolling Hills", desc: "Gentle green hills. A good place to start." },
+    mountain: { name: "Big Mountain", desc: "A huge peak in the middle. Lob over it!", fill: T.STONE },
+    canyon: { name: "Canyon", desc: "Two cliffs and a deep canyon between them.", top: T.DUST, fill: T.CLAY },
+    islands: { name: "Islands", desc: "Little islands in the sea. Don't fall in!", waterRow: 66 },
+    caves: { name: "Underground Caves", desc: "You start underground. Dig your way out!", backWall: true, fill: T.STONE },
+    castle: { name: "Castle Siege", desc: "Each player hides in a castle. Knock down the walls!" },
+    wall: { name: "The Great Wall", desc: "A giant wall in the middle. Over it or through it?" },
+    candy: { name: "Candy Land", desc: "Cake, frosting and sprinkles. Delicious destruction!", top: T.FROSTING, fill: T.CAKE },
+    moon: { name: "Cheese Moon", desc: "Low gravity! Shots float in big, slow arcs.", gravity: 0.5, backWall: true, top: T.RIND, fill: T.CHEESE },
+    volcano: { name: "Volcano", desc: "The lava rises every round. Don't touch it!", lavaRow: 77, top: T.ASH, fill: T.BASALT },
+    bouncy: { name: "Bouncy Castle", desc: "Everything bounces, and falling doesn't hurt.", softFall: true, extraBounce: true, top: T.VINYL, fill: T.VINYL },
+    haunted: { name: "Haunted House", desc: "A hungry ghost floats in the middle. Boo!" },
+    toys: { name: "Toy Room", desc: "Hide behind the bed, and mind the toy train.", top: T.TOY, fill: T.TOY },
+    jello: { name: "Jello World", desc: "Shots sink in before they go off. Wobbly!", softFall: true, sink: 34, top: T.WHIP, fill: T.JELLO },
   };
 
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -175,6 +85,17 @@
           const d = Math.abs(x - cr.c);
           if (d < cr.r) v += Math.sqrt(cr.r * cr.r - d * d) * 0.6;
         }
+      } else if (id === "volcano") {
+        // Two rocky shoulders with a lava pit between them.
+        v = 50 + 1.8 * wobble(x) - 3 * Math.abs(Math.sin(x * 0.17 + p[2])) + 36 * Math.exp(-(((x - 80) / 17) ** 2));
+      } else if (id === "bouncy") {
+        v = 63 - 2.2 * Math.abs(Math.sin(x * 0.19));
+      } else if (id === "haunted") {
+        v = 60 + 2 * wobble(x) - 9 * Math.exp(-(((x - 80) / 15) ** 2));
+      } else if (id === "toys") {
+        v = 74;
+      } else if (id === "jello") {
+        v = 66 - 13 * Math.abs(Math.sin((x * Math.PI) / 53 + p[0] * 0.06)) ** 0.55 + 0.8 * Math.sin(x * 0.2 + p[1]);
       } else {
         // islands
         v = sea + Math.sin(x * 0.2 + p[0]);
@@ -191,29 +112,25 @@
     return h;
   }
 
-  function rgb(base, k) {
-    const c = (v) => Math.max(0, Math.min(255, Math.round(v * k)));
-    return `rgb(${c(base[0])},${c(base[1])},${c(base[2])})`;
-  }
-
   class Terrain {
     constructor(id) {
       this.id = id;
       this.theme = THEMES[id];
       this.waterRow = this.theme.waterRow ? Math.round(this.theme.waterRow * SY) : 0;
       this.waterY = this.waterRow * CELL; // 0 means "no water"
+      this.lavaRow = this.theme.lavaRow ? Math.round(this.theme.lavaRow * SY) : 0;
+      this.lavaY = this.lavaRow * CELL; // 0 means "no lava". It rises during the match (game.js)
       this.grid = new Uint8Array(GW * GH);
-      this.noise = new Float32Array(GW * GH); // fixed per-block shading
       this.scorch = new Float32Array(GW * GH); // darkening near craters
 
       this.spawns = null; // fixed player spots, for levels that need them
       const heights = makeHeights(id);
+      this.heights = heights; // original surface row of each column
       for (let x = 0; x < GW; x++) {
         const dirtDepth = 3 + Math.floor(Math.random() * 3);
         const top = heights[x];
         for (let y = 0; y < GH; y++) {
           const i = y * GW + x;
-          this.noise[i] = Math.random() * 2 - 1;
           if (y >= GH - 2) this.grid[i] = T.BEDROCK;
           else if (y >= top) this.grid[i] = this.pickType(x, y, y - top, top, dirtDepth);
         }
@@ -225,6 +142,25 @@
       if (id === "castle") this.buildCastles();
       if (id === "wall") this.buildWall();
       if (id === "moon") this.buildCheeseHoles();
+      if (id === "bouncy") this.buildBouncyCastle();
+      if (id === "haunted") this.buildCrypt();
+      if (id === "toys") this.buildToys();
+      this.painter = new Painter(this);
+    }
+
+    // Trees, buried things and so on, once the players have their places.
+    decorate(players) {
+      this.painter.decorate(players);
+    }
+
+    // After blocks were removed: trees without ground go; returns dug-up treasures.
+    settle() {
+      return this.painter.settle();
+    }
+
+    // Color of a removed block ({ x, y, t } in pixels), for flying debris.
+    colorOf(b) {
+      return this.painter.color(Math.floor(b.x / CELL), Math.floor(b.y / CELL), b.t);
     }
 
     set(cx, cy, t) {
@@ -284,6 +220,84 @@
       }
     }
 
+    // Two inflatable towers with a low wall between them.
+    buildBouncyCastle() {
+      const mid = GW / 2;
+      const floor = this.surfaceRow(mid);
+      const tower = (x0, x1, top) => {
+        for (let x = x0; x <= x1; x++) {
+          const round = Math.min(x - x0, x1 - x) === 0 ? 1 : 0; // puffy corners
+          for (let y = top + round; y < floor + 4; y++) this.set(x, y, T.VINYL);
+          if (Math.floor((x - x0) / 2) % 2 === 0) for (let y = top - 3; y < top; y++) this.set(x, y, T.VINYL);
+        }
+      };
+      const high = floor - Math.round(rand(30, 38));
+      tower(mid - 22, mid - 13, high);
+      tower(mid + 13, mid + 22, high);
+      tower(mid - 13, mid + 13, floor - Math.round(rand(14, 20)));
+    }
+
+    // An old brick crypt on the hill in the middle.
+    buildCrypt() {
+      const mid = GW / 2;
+      const floor = this.surfaceRow(mid) + 2;
+      for (let x = mid - 9; x <= mid + 9; x++) {
+        const roof = floor - 14 - Math.round((10 - Math.abs(x - mid)) * 0.7);
+        for (let y = roof; y < floor + 3; y++) this.set(x, y, T.BRICK);
+        if (Math.abs(x - mid) < 3) for (let y = floor - 8; y < floor; y++) this.set(x, y, T.AIR);
+      }
+    }
+
+    // Something made of one piece (a toy block, a domino, the bed), so it's drawn as one.
+    addPiece(x, y, w, h, t) {
+      this.pieces.push({ x, y, w: w * 3, h: h * 3, t, n: Math.floor(Math.random() * 1000) });
+      for (let j = y; j < y + h; j++) {
+        for (let i = x; i < x + w; i++) {
+          this.set(i, j, t);
+          if (i >= 0 && i < GW && j >= 0) this.pieceAt[j * GW + i] = this.pieces.length;
+        }
+      }
+    }
+
+    // On each side, in a random order: a bed, a pile of toy blocks, dominoes and a player.
+    // The middle belongs to the toy train.
+    buildToys() {
+      this.pieces = [];
+      this.pieceAt = new Uint16Array(GW * GH);
+      this.spawns = [];
+      const floor = this.surfaceRow(0);
+      this.trackRow = floor;
+      for (let x = 66; x < GW - 66; x++) for (let y = floor; y < floor + 2; y++) this.set(x, y, T.RUG);
+      const widths = { player: 12, bed: 24, blocks: 17, dominoes: 12 };
+      for (const side of [0, 1]) {
+        const order = Object.keys(widths);
+        for (let i = order.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [order[i], order[j]] = [order[j], order[i]];
+        }
+        let at = 1;
+        for (const what of order) {
+          const w = widths[what];
+          const x0 = side ? GW - at - w : at; // the right side is a mirror of the left
+          if (what === "player") this.spawns[side] = { cx: x0 + 6, row: floor };
+          if (what === "bed") {
+            const head = side ? x0 + 21 : x0;
+            const foot = side ? x0 : x0 + 21;
+            this.addPiece(x0 + 3, floor - 7, 18, 7, T.MATTRESS);
+            this.addPiece(head, floor - 14, 3, 14, T.BEDWOOD);
+            this.addPiece(foot, floor - 10, 3, 10, T.BEDWOOD);
+          }
+          if (what === "blocks") {
+            this.addPiece(x0, floor - 8, 8, 8, T.TOY);
+            this.addPiece(x0 + 8, floor - 8, 8, 8, T.TOY);
+            this.addPiece(x0 + 4, floor - 16, 8, 8, T.TOY);
+          }
+          if (what === "dominoes") for (let k = 0; k < 3; k++) this.addPiece(x0 + 1 + k * 4, floor - 9, 2, 9, T.DOMINO);
+          at += w;
+        }
+      }
+    }
+
     // Swiss-cheese holes inside the moon.
     buildCheeseHoles() {
       for (let n = 0; n < 22; n++) {
@@ -305,7 +319,7 @@
           if (top < 32 * SY && depth < 2) return T.SNOW;
           return depth === 0 ? T.GRASS : depth < dirtDepth ? T.DIRT : T.STONE;
         case "canyon":
-          if (depth < 1) return T.CLAY_LIGHT;
+          if (depth < 1) return T.DUST;
           if (depth > 16 * SY && y > 70 * SY) return T.STONE;
           return Math.floor(y / 3) % 2 ? T.CLAY : T.CLAY_LIGHT; // rock layers
         case "candy":
@@ -313,6 +327,14 @@
           return Math.floor(y / 4) % 3 === 0 ? T.CREAM : T.CAKE; // layer cake
         case "moon":
           return depth < 1 ? T.RIND : T.CHEESE;
+        case "volcano":
+          return depth < 1 ? T.ASH : T.BASALT;
+        case "bouncy":
+          return T.VINYL;
+        case "toys":
+          return T.FLOOR;
+        case "jello":
+          return depth < 1 ? T.WHIP : T.JELLO;
         case "islands":
           if (top >= this.waterRow - 4) return depth < 3 ? T.SAND : T.STONE;
           return depth === 0 ? T.GRASS : depth < dirtDepth ? T.DIRT : T.STONE;
@@ -329,6 +351,16 @@
 
     solidAt(px, py) {
       return this.cellAt(Math.floor(px / CELL), Math.floor(py / CELL)) !== T.AIR;
+    }
+
+    // Height of the water or lava (pixels), 0 = none.
+    get wetY() {
+      return this.waterY || this.lavaY;
+    }
+
+    // Is this point in the water or in open lava? (Lava only fills holes in the ground.)
+    wetAt(px, py) {
+      return this.wetY > 0 && py >= this.wetY && (this.waterY > 0 || !this.solidAt(px, py));
     }
 
     surfaceRow(cx) {
@@ -383,6 +415,38 @@
       return removed;
     }
 
+    // Block Bomb: a mound of ground standing on (px, py). keep = boxes { x0, y0, x1, y1 }
+    // (pixels) that stay empty: the air around the players. Returns true if anything was built.
+    mound(px, py, rx, ry, keep) {
+      const top = this.theme.top || T.GRASS;
+      const fill = this.theme.fill || T.DIRT;
+      const x0 = Math.max(0, Math.floor((px - rx) / CELL));
+      const x1 = Math.min(GW - 1, Math.floor((px + rx) / CELL));
+      let built = false;
+      for (let x = x0; x <= x1; x++) {
+        const cx = x * CELL + CELL / 2;
+        const tall = ry * Math.sqrt(Math.max(0, 1 - ((cx - px) / rx) ** 2));
+        const first = Math.max(0, Math.floor((py - tall) / CELL));
+        let ground = Math.floor(py / CELL);
+        for (let n = 0; n < 14 && ground < GH && !this.cellAt(x, ground); n++) ground += 1; // reach down to the slope
+        let covered = false;
+        for (let y = first; y < Math.min(ground, GH - 2); y++) {
+          const i = y * GW + x;
+          const cy = y * CELL + CELL / 2;
+          if (this.grid[i] || keep.some((k) => cx > k.x0 && cx < k.x1 && cy > k.y0 && cy < k.y1)) {
+            covered = true;
+            continue;
+          }
+          this.grid[i] = covered ? fill : top;
+          this.scorch[i] = 0;
+          if (this.pieceAt) this.pieceAt[i] = 0;
+          covered = true;
+          built = true;
+        }
+      }
+      return built;
+    }
+
     // Removes the blocks in a rectangle (pixels), so a giant player fits. Returns how many.
     clearBox(px0, py0, px1, py1) {
       let n = 0;
@@ -412,6 +476,8 @@
           removed.push({ x: x * CELL + CELL / 2, y: y * CELL + CELL / 2, t });
         }
       }
+      this.wiped = true; // no more ghost or train
+      if (this.lavaY) this.lavaY = (GH - 2) * CELL;
       return removed;
     }
 
@@ -429,87 +495,10 @@
       }
     }
 
-    // Draws the blocks with simple shading so the terrain reads as 3D-ish blocks.
-    // area = { x0, y0, x1, y1 } in block units redraws just that part (much faster on
-    // phones); leave it out to redraw everything.
+    // Draws the blocks into a LW x LH canvas (shown at 2x). area = { x0, y0, x1, y1 } in block
+    // units redraws just that part (much faster on phones); leave it out to redraw everything.
     render(ctx, area) {
-      const g = this.grid;
-      const x0 = area ? Math.max(0, area.x0) : 0;
-      const y0 = area ? Math.max(0, area.y0) : 0;
-      const x1 = area ? Math.min(GW - 1, area.x1) : GW - 1;
-      const y1 = area ? Math.min(GH - 1, area.y1) : GH - 1;
-      ctx.clearRect(x0 * CELL, y0 * CELL, (x1 - x0 + 1) * CELL, (y1 - y0 + 1) * CELL);
-      // One extra row below: its grass tufts reach up into the cleared area.
-      for (let y = y0; y <= Math.min(GH - 1, y1 + 1); y++) {
-        for (let x = x0; x <= x1; x++) {
-          const i = y * GW + x;
-          const t = g[i];
-          if (!t) {
-            if (this.back && this.back[i]) {
-              ctx.fillStyle = rgb(BASE[this.back[i]], 0.32 + this.noise[i] * 0.03);
-              ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
-            }
-            continue;
-          }
-          const base = BASE[t];
-          const n = this.noise[i];
-          const k = (1 + n * 0.06 - (y / GH) * 0.1) * (1 - this.scorch[i] * 0.55);
-          const px = x * CELL;
-          const py = y * CELL;
-          const up = y > 0 ? g[i - GW] : 0;
-          const down = y < GH - 1 ? g[i + GW] : 1;
-          const left = x > 0 ? g[i - 1] : 1;
-          const right = x < GW - 1 ? g[i + 1] : 1;
-
-          ctx.fillStyle = rgb(base, k);
-          ctx.fillRect(px, py, CELL, CELL);
-          if (!up) {
-            ctx.fillStyle = rgb(base, k * 1.22);
-            ctx.fillRect(px, py, CELL, 2);
-          }
-          // Faint block grid lines.
-          ctx.fillStyle = "rgba(0,0,0,0.10)";
-          ctx.fillRect(px, py + CELL - 1, CELL, 1);
-          ctx.fillRect(px + CELL - 1, py, 1, CELL);
-          if (!left) {
-            ctx.fillStyle = "rgba(255,255,255,0.10)";
-            ctx.fillRect(px, py, 1, CELL);
-          }
-          if (!right) {
-            ctx.fillStyle = "rgba(0,0,0,0.18)";
-            ctx.fillRect(px + CELL - 1, py, 1, CELL);
-          }
-          if (!down) {
-            ctx.fillStyle = "rgba(0,0,0,0.30)";
-            ctx.fillRect(px, py + CELL - 1, CELL, 1);
-          }
-          if (t === T.BRICK) {
-            // Staggered mortar lines make it read as bricks.
-            ctx.fillStyle = "rgba(60,50,45,0.35)";
-            ctx.fillRect(px, py + CELL - 1, CELL, 1);
-            if ((x + y) % 2 === 0) ctx.fillRect(px + CELL - 1, py, 1, CELL);
-          }
-          if (t === T.FROSTING && !up) {
-            const sprinkle = ["#fde047", "#60a5fa", "#4ade80", "#ffffff", "#f87171"][Math.floor((n + 1) * 2.49)];
-            ctx.fillStyle = sprinkle;
-            ctx.fillRect(px + 1 + Math.floor((n + 1) * 1.5), py + 1, 2, 1);
-          }
-          if (t === T.STONE && n > 0.7) {
-            ctx.fillStyle = rgb(base, k * 0.75);
-            ctx.fillRect(px + 2, py + 2, 2, 2);
-          }
-          if (t === T.GRASS && !up) {
-            if (n > 0.2) {
-              ctx.fillStyle = rgb(base, k * 1.15);
-              ctx.fillRect(px + 1, py - 2, 1, 2);
-              ctx.fillRect(px + 4, py - 3, 1, 3);
-            } else if (n < -0.85) {
-              ctx.fillStyle = n < -0.93 ? "#f87171" : "#fde047";
-              ctx.fillRect(px + 2, py - 3, 2, 2);
-            }
-          }
-        }
-      }
+      this.painter.render(ctx, area);
     }
   }
 
@@ -517,28 +506,29 @@
   const previews = new Map();
   function levelPreview(id) {
     if (previews.has(id)) return previews.get(id);
-    const th = THEMES[id];
     const t = new Terrain(id);
-    const ground = document.createElement("canvas");
-    ground.width = W;
-    ground.height = H;
-    t.render(ground.getContext("2d"));
+    t.decorate([]);
     const cv = document.createElement("canvas");
-    cv.width = 288;
-    cv.height = 162;
+    cv.width = LW / 2;
+    cv.height = LH / 2;
     const c = cv.getContext("2d");
-    const g = c.createLinearGradient(0, 0, 0, cv.height);
-    g.addColorStop(0, th.sky[0]);
-    g.addColorStop(1, th.sky[1]);
-    c.fillStyle = g;
-    c.fillRect(0, 0, cv.width, cv.height);
-    if (th.stars) {
-      c.fillStyle = "#ffffff";
-      for (let i = 0; i < 40; i++) c.fillRect(Math.floor(rand(0, 288)), Math.floor(rand(0, 90)), 1, 1);
+    c.drawImage(L.makeSky(id), 0, 0, cv.width, cv.height);
+    for (const [x, y] of [[0.12, 0.2], [0.55, 0.12]]) {
+      const cloud = L.makeCloud(id);
+      if (cloud) c.drawImage(cloud, x * cv.width, y * cv.height, cloud.width / 2, cloud.height / 2);
     }
+    c.drawImage(L.makeFar(id), 0, 0, cv.width, cv.height);
+    if (t.lavaY) {
+      c.fillStyle = "#ff7a2e";
+      c.fillRect(0, (t.lavaY / H) * cv.height, cv.width, cv.height);
+    }
+    const ground = document.createElement("canvas");
+    ground.width = LW;
+    ground.height = LH;
+    t.render(ground.getContext("2d"));
     c.drawImage(ground, 0, 0, cv.width, cv.height);
     if (t.waterY) {
-      c.fillStyle = "rgba(28,110,196,0.7)";
+      c.fillStyle = "rgba(28,122,196,0.7)";
       c.fillRect(0, (t.waterY / H) * cv.height, cv.width, cv.height);
     }
     const url = cv.toDataURL();
@@ -546,5 +536,5 @@
     return url;
   }
 
-  Object.assign(L, { W, H, CELL, GW, GH, T, BASE, THEMES, Terrain, levelPreview });
+  Object.assign(L, { W, H, CELL, THEMES, Terrain, levelPreview });
 })();
