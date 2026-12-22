@@ -202,7 +202,7 @@
   });
 
   function openWeaponMenu() {
-    if (game.state !== "aiming") return;
+    if (!game.canAct()) return;
     const p = game.players[game.cur];
     menuItems.forEach((b, i) => {
       const left = game.ammoLeft(p, i);
@@ -311,7 +311,8 @@
     set($("terrain-name"), "text", game.theme.name);
     set($("turn-label"), "text", playing ? `${p.name}'s turn · ${p.turns + 1}` : "");
     set(hudBottom, "class:p2-turn", game.cur === 1);
-    set(touchControls, "class:waiting", game.state !== "aiming");
+    set(touchControls, "class:waiting", !game.canAct());
+    set(hudBottom, "class:computer-turn", !!p.cpu);
 
     const w = L.WEAPONS[p.weapon];
     set($("weapon-icon"), "src", L.weaponIcon(w.id));
@@ -342,7 +343,13 @@
 
   // The last result, for the Share button. Player names stay out of it: they were only typed in for this game.
   let lastResult = null;
-  window.MLShare($("share-btn"), () => (lastResult.winner
+  const soloShare = (r) =>
+    !r.winner
+      ? "I played Block Lobbers against the computer. Nobody won, which feels about right."
+      : r.winner.cpu
+        ? `I played Block Lobbers against the computer. It won with ${r.winner.life} life left and has already asked for a rematch.`
+        : `I beat the computer at Block Lobbers with ${r.winner.life} life left. It says the sun was in its eyes.`;
+  window.MLShare($("share-btn"), () => (lastResult.players[1].cpu ? soloShare(lastResult) : lastResult.winner
     ? `We played Block Lobbers. One of us won with ${lastResult.winner.life} life left. The other is being very normal about it.`
     : "We played Block Lobbers. Nobody won, which feels about right.") + "\nhttps://memoryleakgames.com/block-lobbers/");
 
@@ -507,7 +514,40 @@
     if (e.target === cheatsMenu) cheatsMenu.close();
   });
 
+  // One player (against the computer, which plays orange) or two, remembered in this browser.
+  let onePlayer = store.get("lobbers.mode", 2) === 1;
+  let computer = store.get("lobbers.computer", "easy");
+  if (!L.COMPUTER_LEVELS.some((l) => l.id === computer)) computer = "easy";
+  const modeRadios = [...document.querySelectorAll('input[name="mode"]')];
+  function showMode() {
+    modeRadios.forEach((r) => (r.checked = (r.value === "1") === onePlayer));
+    $("names").classList.toggle("solo", onePlayer);
+    $("computer-field").hidden = !onePlayer;
+    $("name-field-1").hidden = onePlayer;
+  }
+  modeRadios.forEach((r) =>
+    r.addEventListener("change", () => {
+      onePlayer = r.value === "1";
+      store.set("lobbers.mode", onePlayer ? 1 : 2);
+      showMode();
+    })
+  );
+  L.COMPUTER_LEVELS.forEach((l) => {
+    const label = document.createElement("label");
+    label.className = "chip";
+    label.innerHTML = `<input type="radio" name="computer" value="${l.id}"><span>${l.name}</span>`;
+    const radio = label.querySelector("input");
+    radio.checked = l.id === computer;
+    radio.addEventListener("change", () => {
+      computer = l.id;
+      store.set("lobbers.computer", computer);
+    });
+    $("computer-chips").appendChild(label);
+  });
+  showMode();
+
   function currentNames() {
+    if (onePlayer) return [nameInputs[0].value.trim() || "Player 1", "Computer"];
     return nameInputs.map((input, i) => input.value.trim() || `Player ${i + 1}`);
   }
 
@@ -533,7 +573,7 @@
     hudBottom.hidden = false;
     touchControls.hidden = false;
     if (document.activeElement) document.activeElement.blur();
-    game.newGame(currentNames(), terrain, chars, life);
+    game.newGame(currentNames(), terrain, chars, life, onePlayer ? computer : null);
   }
 
   function showTitle() {
@@ -651,7 +691,7 @@
     return [((e.clientX - r.left) * L.W) / r.width, ((e.clientY - r.top) * L.H) / r.height];
   }
   canvas.addEventListener("pointerdown", (e) => {
-    if (game.state !== "aiming" || dragId !== null) return;
+    if (!game.canAct() || dragId !== null) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.preventDefault();
     sound.unlock();
@@ -740,7 +780,7 @@
     }
     // With a keyboard and a controller (or two controllers), each player only moves on their own turn.
     if (!allowed("kb", game.cur)) return;
-    if ((e.key === "w" || e.key === "W") && game.state === "aiming") {
+    if ((e.key === "w" || e.key === "W") && game.canAct()) {
       e.preventDefault();
       claim("kb", game.cur);
       openWeaponMenu();
@@ -779,13 +819,17 @@
   // Once you have one, other devices only work on your turn if they aren't the other player's:
   // an unclaimed device counts as theirs until they have claimed one of their own.
   const owner = (src) => (input.source(0) === src ? 0 : input.source(1) === src ? 1 : -1);
+  // Against the computer, every device is the one player's.
+  const solo = () => game.players.length > 0 && !!game.players[1].cpu;
   function allowed(src, p) {
+    if (solo()) return true;
     const o = owner(src);
     if (o === p || !input.source(p)) return true;
     if (o !== -1) return false; // the other player's
     return !!input.source(1 - p);
   }
   function claim(src, p) {
+    if (solo()) p = 0;
     if (owner(src) === -1 && !input.source(p)) input.assign(p, src);
   }
 
@@ -909,7 +953,7 @@
     }
     // Gameplay only when no menu is open now or was open last frame, so the button press
     // that closed a menu doesn't also fire.
-    if (menu || wasMenu || game.state !== "aiming" || game.paused) {
+    if (menu || wasMenu || !game.canAct() || game.paused) {
       releasePad();
       return;
     }

@@ -237,7 +237,8 @@
       return this.ammoLeft(pl, i) > 0 && this.turnsToUnlock(pl, i) === 0;
     }
 
-    newGame(names, choice, chars, life = DEFAULT_LIFE) {
+    // computer: null for two people, or "easy", "medium" or "hard" to have it play orange.
+    newGame(names, choice, chars, life = DEFAULT_LIFE, computer = null) {
       const ids = Object.keys(THEMES);
       const id = choice in THEMES ? choice : ids[Math.floor(Math.random() * ids.length)];
       this.setupMap(id);
@@ -245,6 +246,7 @@
         i,
         name: names[i],
         char: chars[i],
+        cpu: i === 1 ? computer : null, // see computer.js
         x: 0,
         y: 0,
         life,
@@ -344,7 +346,7 @@
       const action = ACTIONS[e.code];
       const weaponKey = k === "PageUp" || k === "PageDown" || k === "Tab";
       if (!action && k !== " " && !weaponKey) return false;
-      if (this.state !== "aiming") return true;
+      if (!this.canAct()) return true;
       if (action) {
         if (!this.keys.has(e.code)) {
           this.keys.set(e.code, 0);
@@ -371,7 +373,7 @@
       const code = `${source}_${action}`;
       if (!on) {
         this.keys.delete(code);
-      } else if (this.state === "aiming" && !this.keys.has(code)) {
+      } else if (this.canAct() && !this.keys.has(code)) {
         this.keys.set(code, 0);
         this.adjustAim(action, 1);
       }
@@ -381,7 +383,7 @@
     // from where the finger is now back to where it started, in game pixels:
     // its direction sets the angle and its length sets the power.
     aimByDrag(dx, dy) {
-      if (this.state !== "aiming") return;
+      if (!this.canAct()) return;
       const len = Math.hypot(dx, dy);
       if (len < 12) return; // a tiny wiggle is not an aim
       const p = this.players[this.cur];
@@ -395,7 +397,7 @@
 
     // Fire button: only while aiming.
     tryFire() {
-      if (this.state === "aiming") this.fire();
+      if (this.canAct()) this.fire();
     }
 
     releaseKeys() {
@@ -429,7 +431,7 @@
 
     // Public: also called by the clickable weapon menu.
     selectWeapon(w) {
-      if (this.state !== "aiming") return;
+      if (!this.canAct()) return;
       const p = this.players[this.cur];
       if (!this.canUse(p, w)) {
         this.sound.empty();
@@ -676,6 +678,7 @@
 
     step(dt) {
       this.time += dt;
+      if (this.state === "aiming" && this.players[this.cur].cpu) this.updateComputer(dt);
       if (this.state === "flying") {
         for (const p of [...this.projs]) if (!p.dead) this.updateProj(p, dt);
         this.projs = this.projs.filter((p) => !p.dead);
@@ -1681,6 +1684,7 @@
       this.drawBeams(c);
       this.players.forEach((pl) => this.drawNameTag(c, pl));
       this.drawBubbles(c);
+      this.drawThought(c);
       this.drawGrenadeTimers(c);
       this.drawTexts(c);
     }
@@ -1855,7 +1859,7 @@
       if (WEAPONS[p.weapon].noAim) return;
       const path = this.predictPath(p);
       const len =
-        this.assist === 0 ? Math.min(path.total, 30 + p.power * 0.9) : path.total * [0, 0.3, 0.6, 0.9][this.assist];
+        this.assist === 0 || p.cpu ? Math.min(path.total, 30 + p.power * 0.9) : path.total * [0, 0.3, 0.6, 0.9][this.assist];
       if (len <= 0) return;
       c.save();
       c.lineCap = "round";

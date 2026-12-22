@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" href="icons/icon-192.png">
   <title>Block Lobbers</title>
-  <meta name="description" content="Two players take turns lobbing bombs, pianos and a very gassy cow across a blocky landscape. Last one standing wins. Free in your browser.">
+  <meta name="description" content="Lob bombs, pianos and a very gassy cow across a blocky landscape. Play a friend or the computer. Free in your browser.">
   <!-- Link previews. Image source: social/card.html -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MemoryLeak Games">
@@ -123,17 +123,24 @@
       <div class="overlay" id="title-screen">
         <form class="panel" id="start-form">
           <h1 class="logo"><span>Block</span> Lobbers</h1>
-          <p class="tagline">Take turns lobbing rocks, bombs, fireworks and even a disco ball.
-            Last one standing wins!</p>
+          <p class="tagline">Lob bombs, pianos and a very gassy cow. Last one standing wins!</p>
 
           <fieldset>
-            <legend>Players</legend>
-            <div class="names">
+            <legend class="visually-hidden">Players</legend>
+            <div class="chips mode-chips" id="mode-chips">
+              <label class="chip"><input type="radio" name="mode" value="1"><span>1 player</span></label>
+              <label class="chip"><input type="radio" name="mode" value="2"><span>2 players</span></label>
+            </div>
+            <div class="names" id="names">
               <div class="name-field p1">
                 <label for="name-0">Blue player</label>
                 <input id="name-0" maxlength="12" autocomplete="off" placeholder="Player 1">
               </div>
-              <div class="name-field p2">
+              <div class="name-field p2" id="computer-field" role="radiogroup" aria-labelledby="computer-label" hidden>
+                <span class="field-label" id="computer-label">Computer</span>
+                <div class="chips level-chips" id="computer-chips"></div>
+              </div>
+              <div class="name-field p2" id="name-field-1">
                 <label for="name-1">Orange player</label>
                 <input id="name-1" maxlength="12" autocomplete="off" placeholder="Player 2">
               </div>
@@ -326,6 +333,7 @@
   <script src="js/characters.js"></script>
   <script src="js/game.js"></script>
   <script src="js/tricks.js"></script>
+  <script src="js/computer.js"></script>
   <script src="js/input.js"></script>
   <script src="js/share.js"></script>
   <script src="js/main.js"></script>

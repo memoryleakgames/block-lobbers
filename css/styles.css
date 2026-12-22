@@ -1644,6 +1644,69 @@ html.ml-tv .stage {
   font-size: 2.1cqw;
 }
 
+/* ---------- One or two players (v2) ---------- */
+
+/* Same columns as the row below. That keeps "right" on a controller in its own row:
+   the menu helper moves to whichever button lines up best. */
+.mode-chips {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9em;
+  margin-bottom: 0.6em;
+}
+
+.mode-chips .chip span {
+  width: 100%;
+  font-weight: 700;
+  text-align: center;
+  border-radius: 0.5em;
+}
+
+.name-field[hidden] {
+  display: none;
+}
+
+.names.solo,
+.mode-chips:has(+ .solo) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+}
+
+.name-field .field-label {
+  display: block;
+  margin-bottom: 0.25em;
+  font-weight: 700;
+  color: var(--p2);
+}
+
+.level-chips {
+  flex-wrap: nowrap;
+  gap: 0.35em;
+}
+
+.level-chips .chip {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.level-chips .chip span {
+  width: 100%;
+  padding: 0.5em 0.4em;
+  text-align: center;
+  border-radius: 0.5em;
+}
+
+/* The chips' labels aren't name labels. */
+.name-field .chip {
+  margin: 0;
+  font-weight: 400;
+  color: inherit;
+}
+
+/* While the computer aims, the weapon button is only there to look at. */
+.computer-turn #weapon-btn {
+  cursor: default;
+}
+
 /* ---------- Health choice and cheats (v2) ---------- */
 
 /* Start screen: health on the left, the Cheats button on the right, on one line. */
@@ -1872,6 +1935,43 @@ html.ml-nav .cheats-btn:focus {
     grid-column: auto;
   }
 
+  /* The box colors and placeholders say who is who, so the labels are only for screen readers. */
+  .name-field > label,
+  .name-field .field-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .name-field input:not([type="radio"]) {
+    padding: 0.25em 0.45em;
+  }
+
+  .names,
+  .mode-chips {
+    gap: 0.5em;
+  }
+
+  .mode-chips .chip span {
+    padding: 0.35em 0.2em;
+  }
+
+  .names.solo,
+  .mode-chips:has(+ .solo) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
+  }
+
+  .level-chips {
+    gap: 0.2em;
+  }
+
+  .level-chips .chip span {
+    padding: 0.45em 0.2em;
+    font-size: 0.86em;
+  }
+
   #start-form .cheats-btn {
     justify-self: stretch;
     justify-content: center;
@@ -1896,6 +1996,44 @@ html.ml-tv #start-form .lv-desc {
 html:is(.ml-text-large, .ml-tv) #start-form .cheats-btn {
   justify-self: stretch;
   justify-content: center;
+}
+
+html:is(.ml-text-large, .ml-tv) .level-chips {
+  gap: 0.15em;
+}
+
+html:is(.ml-text-large, .ml-tv) .level-chips .chip span {
+  padding: 0.55em 0.2em;
+  font-size: 0.78em;
+}
+
+/* Large text on a small phone: drop the small headings and shrink the title to make room. */
+@media (max-height: 430px) {
+  html:is(.ml-text-large, .ml-tv) #start-form legend {
+    display: none;
+  }
+
+  html:is(.ml-text-large, .ml-tv) #start-form .logo {
+    font-size: 1.7em;
+  }
+
+  html:is(.ml-text-large, .ml-tv) :is(.names.solo, .mode-chips:has(+ .solo)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+  }
+
+  html:is(.ml-text-large, .ml-tv) .level-chips .chip span {
+    padding: 0.7em 0.1em;
+    font-size: 0.66em;
+  }
+
+  html.ml-tv .level-chips .chip span {
+    font-size: 0.52em;
+  }
+
+  html:is(.ml-text-large, .ml-tv) #start-form fieldset,
+  html:is(.ml-text-large, .ml-tv) #start-form .btn-primary {
+    margin-top: 0.45em;
+  }
 }
 
 /* Pause button in the bottom bar: two bars, drawn here so no phone turns it into an emoji. */
