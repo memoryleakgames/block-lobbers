@@ -95,7 +95,7 @@ audio, terrain, weapons, characters, game, main.
 - Map is 1152x648 (6 px blocks). When a shot will rise above the top, the camera zooms out (down to 0.4,
   anchored at the bottom center) and eases back in.
 - Aim line follows the exact predicted flight (`predictPath`, same `flyStep` physics as the real shot) up to first
-  contact. Aim assist level 0-3 (set in the info dialog, saved in localStorage, changeable mid-game):
+  contact. Aim assist level 0-3 (set at the top of the Cheats menu, not counted as a cheat, saved in localStorage, changeable mid-game):
   0 = short piece whose length grows with power, 1/2/3 = 30%/60%/90% of the flight. No arrowhead.
 - Pixel art (terrain, characters at 2x scale, effects) is drawn on the `#game` canvas; name tags,
   aim line, last-shot path, lasers and damage numbers are drawn crisp on the full-resolution `#overlay` canvas.

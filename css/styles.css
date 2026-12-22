@@ -430,20 +430,9 @@ kbd {
   white-space: nowrap;
 }
 
-.help .assist {
-  margin: 0 0 14px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.assist-label {
-  margin: 0 0 10px;
-}
-
-.help .chip span {
-  padding: 0.4em 0.9em;
-  white-space: nowrap;
+.assist-tip {
+  margin: 0 0 12px;
+  color: var(--muted);
 }
 
 .help .btn-primary {
@@ -1698,6 +1687,32 @@ html.ml-nav .cheats-btn:focus {
   flex: 2;
 }
 
+/* Cheats title and the aim assist choice share a line where there is room. */
+.ch-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 12px;
+}
+
+.weapon-menu .ch-head h2 {
+  margin: 0;
+}
+
+.ch-assist {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-weight: 700;
+}
+
+.ch-assist .chip span {
+  padding: 0.2em 0.75em;
+}
+
 /* Locked super weapons stay readable, so players can see how long is left. */
 .wm-item.locked:disabled {
   opacity: 0.75;
@@ -1725,6 +1740,10 @@ html.ml-nav .cheats-btn:focus {
     grid-row: 1;
     width: 30px;
     height: 30px;
+  }
+
+  .ch-head {
+    margin-bottom: 6px;
   }
 
   .ch-note {
